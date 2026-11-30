@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake sleep: logs the seconds to SLEEP_LOG and returns at once.
+printf '%s\n' "$1" >>"$SLEEP_LOG"

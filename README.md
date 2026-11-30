@@ -101,7 +101,7 @@ Elke workflow is een `workflow_call`. Alle inputs, met hun standaardwaarde en ui
 | [check-pr.yml](.github/workflows/check-pr.yml) | De branch- en mergeregels. |
 | [cd-gate.yml](.github/workflows/cd-gate.yml) | Beslist of er gedeployd wordt, naar welke environment, en welke commit. Staat voor elke `cd-*`. |
 | [cd-vercel.yml](.github/workflows/cd-vercel.yml) | Deploy naar Vercel, met een typecheck van wat na CI gegenereerd is en een healthcheck na de deploy. |
-| [cd-swarm.yml](.github/workflows/cd-swarm.yml) | Bouwt de eigen images, test ze, en deployt een Docker Swarm-stack op een VM. |
+| [cd-swarm.yml](.github/workflows/cd-swarm.yml) | Bouwt de eigen images, test ze, pusht ze (met tot 3 pogingen bij een storing van de registry) en deployt een Docker Swarm-stack op een VM. |
 | [cd-supabase.yml](.github/workflows/cd-supabase.yml) | Function-secrets, migraties en edge functions naar een Supabase-project. |
 | [cd-pages.yml](.github/workflows/cd-pages.yml) | Bouwt een statische site (standaard Storybook) en publiceert hem op GitHub Pages. |
 | [cd-packages.yml](.github/workflows/cd-packages.yml) | Publiceert de npm-pakketten van een repo naar GitHub Packages bij een release. |
