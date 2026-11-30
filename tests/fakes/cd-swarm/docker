@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fake docker: logs its arguments to DOCKER_LOG. `push` plays FAKE_PUSH, a list
+# of outcomes separated by `|`, one per call: `ok` succeeds, anything else is
+# printed as the error and fails. Past the end of the list, the last outcome
+# repeats. The call count is kept in DOCKER_LOG.count.
+printf '%s\n' "$*" >>"$DOCKER_LOG"
+[ "$1" = push ] || { echo "fake docker: unexpected command: $*" >&2; exit 2; }
+count_file="$DOCKER_LOG.count"
+n=$(($(cat "$count_file" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$count_file"
+IFS='|' read -ra outcomes <<<"${FAKE_PUSH:-ok}"
+i=$((n <= ${#outcomes[@]} ? n - 1 : ${#outcomes[@]} - 1))
+outcome=${outcomes[$i]}
+echo "The push refers to repository [${2%:*}]"
+if [ "$outcome" = ok ]; then
+  echo "${2##*:}: digest: sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945 size: 1573"
+else
+  echo "$outcome" >&2
+  exit 1
+fi

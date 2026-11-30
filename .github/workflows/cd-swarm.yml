@@ -309,15 +309,50 @@ jobs:
           image: ${{ matrix.image.name }}:${{ steps.tag.outputs.version }}
           config: ${{ toJSON(matrix.image) }}
 
+      # Only the push is retried, never the build: the image is already loaded.
+      # Retried only on a registry fault (an unknown blob, a 5xx, a timeout,
+      # rate limiting), up to 3 attempts with 15s and 30s between them. An auth
+      # error (401/403, denied) or anything else fails at once: retrying cannot
+      # fix it. A retry that succeeds leaves a warning, so a flaky registry
+      # stays visible.
       - name: Push
+        id: push
         env:
           IMAGE: ${{ matrix.image.name }}
           VERSION: ${{ steps.tag.outputs.version }}
           SHA_TAG: ${{ steps.sha.outputs.tag }}
+          ATTEMPTS: "3"
+          BACKOFF: "15"
         run: |
           set -euo pipefail
-          docker push "$IMAGE:$VERSION"
-          docker push "$IMAGE:$SHA_TAG"
+          push() {
+            local ref=$1 attempt out
+            for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
+              if out=$(docker push "$ref" 2>&1); then
+                printf '%s\n' "$out"
+                if [ "$attempt" -gt 1 ]; then
+                  echo "::warning::docker push $ref succeeded on attempt $attempt of $ATTEMPTS, after a registry error (see the log of this step)."
+                fi
+                return 0
+              fi
+              printf '%s\n' "$out"
+              echo "Attempt $attempt of $ATTEMPTS to push $ref failed."
+              if grep -qiE 'unauthorized|denied|forbidden|authentication required' <<<"$out" || grep -qwE '401|403' <<<"$out"; then
+                echo "::error::docker push $ref: authentication or permission error, not retried."; return 1
+              fi
+              if ! grep -qiE 'unknown blob|blob unknown|blob upload|timeout|timed out|deadline exceeded|connection reset|connection refused|unexpected EOF|broken pipe|toomanyrequests|too many requests|internal server error|bad gateway|service unavailable' <<<"$out" \
+                && ! grep -qwE '5[0-9][0-9]|429' <<<"$out"; then
+                echo "::error::docker push $ref failed, and not with a registry error that a retry can fix."; return 1
+              fi
+              if [ "$attempt" -lt "$ATTEMPTS" ]; then
+                echo "Registry error; retrying in $((BACKOFF * attempt))s."
+                sleep "$((BACKOFF * attempt))"
+              fi
+            done
+            echo "::error::docker push $ref failed $ATTEMPTS times with a registry error."; return 1
+          }
+          push "$IMAGE:$VERSION"
+          push "$IMAGE:$SHA_TAG"
 
   deploy:
     needs: [validate, build]
