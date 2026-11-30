@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Fake git: logs its arguments to GIT_LOG. `diff` prints FAKE_DIFF (the changed
+# files, one per line); `rev-parse --is-shallow-repository` prints FAKE_SHALLOW
+# (default false); `cat-file -e` succeeds unless FAKE_MISSING=1; `fetch` does
+# nothing.
+printf '%s\n' "$*" >>"$GIT_LOG"
+case "$1" in
+  diff) [ -z "${FAKE_DIFF:-}" ] || printf '%s\n' "$FAKE_DIFF" ;;
+  rev-parse) echo "${FAKE_SHALLOW:-false}" ;;
+  cat-file) [ "${FAKE_MISSING:-}" != 1 ] ;;
+  fetch) ;;
+  *) echo "fake git: unexpected command: $*" >&2; exit 2 ;;
+esac

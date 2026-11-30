@@ -120,6 +120,7 @@ De workflows bestaan uit deze actions. Je kunt ze ook los aanroepen, met `@v2`.
 | [setup-services](.github/actions/setup-services/action.yml) | Postgres of Supabase, Redis en secrets uit 1Password, voordat een check of build start. |
 | [setup-supabase](.github/actions/setup-supabase/action.yml) | De lokale Supabase-stack starten en de URL's en sleutels exporteren. |
 | [setup-onepassword](.github/actions/setup-onepassword/action.yml) | Een 1Password-item ophalen, de geheime velden maskeren (elk type behalve platte tekst, URL en dergelijke) en elk veld naar de environment schrijven, ook meerregelige. |
+| [changed-paths](.github/actions/changed-paths/action.yml) | Bepalen of een run een van de opgegeven paden raakt, zodat een job zichzelf kan overslaan. |
 | [setup-version](.github/actions/setup-version/action.yml) | Een versiestring berekenen en als variabele exporteren. |
 | [run-codegen](.github/actions/run-codegen/action.yml) | Het codegen-script draaien en het resultaat typechecken. |
 | [run-translations](.github/actions/run-translations/action.yml) | Een commando van de vertalingen-CLI draaien. |
@@ -127,6 +128,55 @@ De workflows bestaan uit deze actions. Je kunt ze ook los aanroepen, met `@v2`.
 | [run-image-smoke](.github/actions/run-image-smoke/action.yml) | Een image starten en controleren dat het werkt. |
 | [deploy-vercel](.github/actions/deploy-vercel/action.yml) | Bouwen en deployen naar Vercel. |
 | [deploy-swarm](.github/actions/deploy-swarm/action.yml) | Een stack via SSH uitrollen op een Swarm-manager. |
+
+### Een job alleen draaien als er iets veranderd is
+
+`changed-paths` geeft `changed=true` als een gewijzigd bestand met een van de paden begint.
+
+- Pull request → diff tegen de merge-base met de base branch: de hele PR telt, niet alleen de laatste commit.
+- Push → standaard altijd `true`. Met `always-on-push: false` → diff tegen de commit vóór de push (een nieuwe branch telt als veranderd).
+- Geen paden, of niets om mee te vergelijken (`workflow_dispatch`, `schedule`) → `true`.
+- Paden zijn letterlijke prefixen: `web/**` = `web/`, `docker-compose*` = `docker-compose`. Let op de slash: `web` matcht ook `webapp/`.
+- Vereist een checkout met `fetch-depth: 0`; een ondiepe checkout faalt met uitleg.
+
+Zet het oordeel in een eigen job en sla de dure job over met `if:` op de job:
+
+```yaml
+jobs:
+  changes:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    outputs:
+      e2e: ${{ steps.e2e.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: e2e
+        uses: Pursuit-Amsterdam/workflows/.github/actions/changed-paths@v2
+        with:
+          paths: |
+            web/
+            sidecar/
+            trackers/
+            scripts/
+            docker-compose*
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+
+  web-e2e:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    steps:
+      - run: echo "draait alleen als een van de paden veranderd is"
+```
+
+Waarom `if:` op de job en niet `paths:` op de workflow:
+
+- Een overgeslagen job telt als geslaagd voor een verplichte check → de PR kan mergen.
+- `paths:` op de hele workflow start de workflow niet → een verplichte check blijft op "pending" hangen en de PR kan niet mergen.
+- Let op bij een job die een herbruikbare workflow aanroept (`uses: …/ci.yml@v2`): overgeslagen meldt GitHub alleen de naam van de aanroepende job, niet de geneste check (`run-ci / pipeline`). Maak die geneste check dan niet verplicht, of laat een job die altijd draait het oordeel geven.
 
 ## Branches en merges
 
