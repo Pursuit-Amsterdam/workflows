@@ -126,33 +126,16 @@ jobs:
           fetch-depth: 0
 
       # Images whose paths did not change are skipped, not failed. No paths, or a
-      # push event, means always build. Compare against the merge base with the
-      # base branch: the checkout above has full history, the base branch is
-      # fetched in full too, so `base...HEAD` has a merge base to work with (a
-      # depth-1 fetch has none, and the diff would fail or report everything).
-      # Paths are matched as literal prefixes, never as a regex.
+      # push event, means always build. The action diffs against the merge base
+      # with the base branch, so it needs the full history checked out above.
       - name: Changed?
         id: changed
-        env:
-          PATHS: ${{ join(matrix.image.paths, ' ') }}
-          BASE: ${{ github.base_ref }}
-          IMAGE: ${{ matrix.image.name }}
-        run: |
-          set -euo pipefail
-          if [ -z "$PATHS" ] || [ -z "$BASE" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
-          changed=$(git diff --name-only "origin/$BASE...HEAD")
-          for p in $PATHS; do
-            prefix=${p%%\**}
-            while IFS= read -r f; do
-              case "$f" in "$prefix"*) echo "build=true" >> "$GITHUB_OUTPUT"; exit 0 ;; esac
-            done <<<"$changed"
-          done
-          echo "build=false" >> "$GITHUB_OUTPUT"
-          echo "No changes under: $PATHS — skipping $IMAGE"
+        uses: Pursuit-Amsterdam/workflows/.github/actions/changed-paths@v2
+        with:
+          paths: ${{ join(matrix.image.paths, ' ') }}
 
       - name: Services (database, redis)
-        if: steps.changed.outputs.build == 'true'
+        if: steps.changed.outputs.changed == 'true'
         uses: Pursuit-Amsterdam/workflows/.github/actions/setup-services@v2
         with:
           database: ${{ inputs.database }}
@@ -161,18 +144,18 @@ jobs:
       # Same as cd-swarm: codegen on the runner, the Dockerfile copies the result.
       - name: Read the Node version from the repo
         id: node
-        if: steps.changed.outputs.build == 'true' && inputs.codegen != ''
+        if: steps.changed.outputs.changed == 'true' && inputs.codegen != ''
         run: echo "version=$(cat .nvmrc 2>/dev/null || echo 22.x)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js and pnpm
-        if: steps.changed.outputs.build == 'true' && inputs.codegen != ''
+        if: steps.changed.outputs.changed == 'true' && inputs.codegen != ''
         uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
         with:
           node-version: ${{ steps.node.outputs.version }}
           node-auth-token: ${{ inputs.use-custom-token && secrets.CUSTOM_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Code generation
-        if: steps.changed.outputs.build == 'true' && inputs.codegen != ''
+        if: steps.changed.outputs.changed == 'true' && inputs.codegen != ''
         env:
           SCRIPT: ${{ inputs.codegen }}
         run: pnpm run "$SCRIPT"
@@ -181,7 +164,7 @@ jobs:
       # so a Dockerfile that validates NEXT_PUBLIC_* at build time still builds.
       - name: Build args
         id: build-args
-        if: steps.changed.outputs.build == 'true'
+        if: steps.changed.outputs.changed == 'true'
         env:
           CONFIG: ${{ toJSON(matrix.image) }}
         run: |
@@ -191,11 +174,11 @@ jobs:
       # The gha cache exporter needs a buildx builder; the default docker
       # driver cannot write it.
       - name: Set up Docker Buildx
-        if: steps.changed.outputs.build == 'true'
+        if: steps.changed.outputs.changed == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build (load only)
-        if: steps.changed.outputs.build == 'true'
+        if: steps.changed.outputs.changed == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.image.context || '.' }}
@@ -212,7 +195,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image.name }}
 
       - name: Smoke test
-        if: steps.changed.outputs.build == 'true'
+        if: steps.changed.outputs.changed == 'true'
         uses: Pursuit-Amsterdam/workflows/.github/actions/run-image-smoke@v2
         with:
           image: ${{ matrix.image.name }}:ci
