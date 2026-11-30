@@ -1,0 +1,79 @@
+name: "Changed paths"
+description: >
+  Decides whether a run touches any of the given paths, so a job can skip
+  itself with `if:`. On a pull request it diffs against the merge base with the
+  base branch; on a push it reports `true` unless always-on-push is false, and
+  then diffs against the commit before the push. No paths, or an event without
+  a base to compare with (workflow_dispatch, schedule, ...), means `true`:
+  when in doubt, run. Needs a checkout with full history (`fetch-depth: 0`).
+inputs:
+  paths:
+    description: >
+      Path prefixes, separated by spaces or newlines. Matched as literal
+      prefixes, never as a regex or glob: everything from the first `*` is
+      dropped, so `web/**` means `web/` and `docker-compose*` means
+      `docker-compose`. Mind the slash: `web` also matches `webapp/`.
+      Empty = always changed.
+    required: false
+    default: ""
+  always-on-push:
+    description: "On a push, report `true` without looking at the diff. false = diff against the commit before the push."
+    required: false
+    default: "true"
+outputs:
+  changed:
+    description: "`true` when a changed file starts with one of the paths (or there is nothing to compare with), else `false`."
+    value: ${{ steps.changed.outputs.changed }}
+
+runs:
+  using: "composite"
+  steps:
+    # A pull request compares against the merge base with the base branch: the
+    # base branch is fetched in full, so `base...HEAD` has a merge base (a
+    # depth-1 fetch has none, and the diff would fail or report everything).
+    # A push compares against `before`; a new branch (before = zeros) or a
+    # `before` that is not in the history (a force push) counts as changed.
+    - name: Changed?
+      id: changed
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        ALWAYS_ON_PUSH: ${{ inputs.always-on-push }}
+        EVENT: ${{ github.event_name }}
+        BASE: ${{ github.base_ref }}
+        BEFORE: ${{ github.event.before }}
+      run: |
+        set -euo pipefail
+        # A path is a prefix, never a glob: `web/*` must not expand to the files
+        # in the checkout.
+        set -f
+        result() { echo "changed=$1" >> "$GITHUB_OUTPUT"; echo "changed=$1 ($2)"; }
+        if [ -z "${PATHS//[[:space:]]/}" ]; then result true "no paths given"; exit 0; fi
+
+        if [ "$EVENT" = push ]; then
+          if [ "$ALWAYS_ON_PUSH" = true ]; then result true "push"; exit 0; fi
+          if [ -z "$BEFORE" ] || [ -z "${BEFORE//0/}" ]; then result true "push of a new branch"; exit 0; fi
+          range=("$BEFORE" HEAD)
+        elif [ -n "$BASE" ]; then
+          range=("origin/$BASE...HEAD")
+        else
+          result true "no base to compare with on $EVENT"; exit 0
+        fi
+
+        if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+          echo "::error::changed-paths needs the full history: check out with fetch-depth: 0"; exit 1
+        fi
+        if [ "$EVENT" = push ]; then
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then result true "$BEFORE is not in the history"; exit 0; fi
+        else
+          git fetch --no-tags origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+        fi
+
+        files=$(git diff --name-only "${range[@]}")
+        for p in $PATHS; do
+          prefix=${p%%\**}
+          while IFS= read -r f; do
+            case "$f" in "$prefix"*) result true "$f is under $p"; exit 0 ;; esac
+          done <<<"$files"
+        done
+        result false "no changes under: $(tr -s '[:space:]' ' ' <<<"$PATHS")"
