@@ -140,7 +140,7 @@ runs:
     - name: Install Vercel CLI
       id: install
       shell: bash
-      run: npm install --global vercel@62.5.0
+      run: npm install --global vercel@63.0.1
 
     - name: Prepare package for runtime
       if: inputs.prepare-package == 'true'
