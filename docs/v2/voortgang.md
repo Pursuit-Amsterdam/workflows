@@ -45,7 +45,7 @@ offlimits en warmtefonds springen van banner-kit 0.5 naar 0.10: vóór hun eerst
 
 | Groep | Repo's | Wat het vraagt |
 | --- | --- | --- |
-| `migrate-consumer` kan het | provincie-utrecht-demo | routine; de checklist van het script (geen tests, een build die 1Password nodig heeft) |
+| `migrate-consumer` kan het | provincie-utrecht-demo | routine. Geen tests, dus `test` uit `checks`; `storybook-cd.yml` weg (luistert op `develop`, die er niet is). Geen 1Password: sinds `e889b4f` (11 februari 2026) staat het uit in CD, `APP_PASSWORD` komt bij runtime uit Vercel, en `build` is groen zonder env (nagelopen 8 december 2026) |
 | Gaat niet naar v2, besloten ([Task 31](implementatieplan.md#task-31-den-haag-casusregie-automations-op-v2-handwerk)) | den-haag-casusregie-automations | wordt niet gemigreerd (Bas, 8 december 2026). Tim bouwt eigen workflows in de repo (#134 daar, draft); daarna roept hij de workflows-repo niet meer aan en valt hij uit de telling |
 | Blueprint-familie ([Task 29](implementatieplan.md#plan)) | automations-blueprint, bnext-automations, gp-groot-automations, integrators-automations, sluyter-logistics-automations | Python en Swarm, met Sam |
 
