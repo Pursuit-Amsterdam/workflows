@@ -986,6 +986,8 @@ De integratie met v2 (leestoken, drift-check, template-grens) staat in een apart
 
 ### Task 31: den-haag-casusregie-automations op `v2` (handwerk)
 
+**Vervallen (8 december 2026, Bas).** De repo gaat niet naar `v2`: Tim bouwt eigen workflows in de repo (#134 daar, D-143), zonder de workflows-repo. Stap 1 blijft: `redis` en `playwright-browsers` zijn algemeen bruikbaar. Stap 2 tot en met 4 vervallen.
+
 **Onderzocht (3 november 2026).** Geen blueprint-instantie: een eigen Turborepo van Tim (timvaningen, senior) met `apps/api` (FastAPI en een ARQ-worker, uv, Python 3.14), `apps/web` (Next.js als statische export achter nginx, Storybook) en `apps/lab`. Staging is een Swarm-stack op een eigen VM, via `vm-cd@main`, als job in `ci.yml`. `cd.yml` (productie, alleen `workflow_dispatch`) staat met `deploy-enabled: false` klaar, maar er is nog geen productie-VM. `main` is alleen de eerste commit (14 september 2026) en loopt 373 commits achter op `develop`, zonder eigen commits. `migrate-consumer` levert alleen CODEOWNERS en Dependabot op: CI en CD zijn handwerk. Profiel: standaard (Bas, 3 november 2026).
 
 Wat v2 mist, en wat de repo zelf moet doen, lokaal nagelopen op een clone:
@@ -1003,9 +1005,9 @@ Wat v2 mist, en wat de repo zelf moet doen, lokaal nagelopen op een clone:
   2. `@feature/ci-browser-redis` met `redis: true`: `redis ok: PONG from localhost:6379`, de browser rood met `Executable doesn't exist` (run 41670733125).
   3. Plus `playwright-browsers: chromium`: groen, `browser ok: chromium 156.0.8078.4`; cache-miss, dus `install --with-deps` (18 s), daarna opgeslagen (run 41671065449).
   4. Rerun: cache-hit op `playwright-Linux-1.64.0-chromium`, alleen `install-deps` (15 s), groen (run 41671065449, poging 2). De cache scheelt weinig: de systeempakketten kosten de meeste tijd.
-- [ ] Stap 2: PR `feature/workflows-v2` → `develop`: `ci.yml` (`run-ci` met `redis: true` en `playwright-browsers: chromium`, en `run-ci-images` met beide images), `cd.yml` (cd-gate en cd-swarm; productie met `deploy-enabled: false` zolang de VM er niet is; `pre-deploy` op `/opt/casusregie/traefik/dynamic` en `/opt/casusregie/certs`), `check-pr.yml` op `@v2` en CONTRIBUTING.md, CODEOWNERS standaard, `.nvmrc`, Dependabot, en de turbo-wijzigingen hierboven. Plus `hotfix/workflows-v2` → `main` met alleen `.github/`, gemerged vóór of samen met die naar `develop`. Eerst met Tim afstemmen: 8 open PR's, en de verplichte check heet daarna `run-ci / pipeline`.
-- [ ] Stap 3: `setup-consumer --apply`: `VM_SSH_*` en `OP_*` op staging, rulesets in plaats van de klassieke protectie, het repo-secret `CUSTOM_GITHUB_TOKEN` weg (geen private pakketten). Staging via `v2` nalopen.
-- [ ] Stap 4: de eerste release `develop` → `main` door een senior, als Tim dat wil; tot de productie-VM er is alleen bouwen en pushen.
+- ~~Stap 2: PR `feature/workflows-v2` → `develop`: `ci.yml` (`run-ci` met `redis: true` en `playwright-browsers: chromium`, en `run-ci-images` met beide images), `cd.yml` (cd-gate en cd-swarm; productie met `deploy-enabled: false` zolang de VM er niet is; `pre-deploy` op `/opt/casusregie/traefik/dynamic` en `/opt/casusregie/certs`), `check-pr.yml` op `@v2` en CONTRIBUTING.md, CODEOWNERS standaard, `.nvmrc`, Dependabot, en de turbo-wijzigingen hierboven. Plus `hotfix/workflows-v2` → `main` met alleen `.github/`, gemerged vóór of samen met die naar `develop`. Eerst met Tim afstemmen: 8 open PR's, en de verplichte check heet daarna `run-ci / pipeline`.~~ Vervallen.
+- ~~Stap 3: `setup-consumer --apply`: `VM_SSH_*` en `OP_*` op staging, rulesets in plaats van de klassieke protectie, het repo-secret `CUSTOM_GITHUB_TOKEN` weg (geen private pakketten). Staging via `v2` nalopen.~~ Vervallen.
+- ~~Stap 4: de eerste release `develop` → `main` door een senior, als Tim dat wil; tot de productie-VM er is alleen bouwen en pushen.~~ Vervallen.
 
 ---
 
