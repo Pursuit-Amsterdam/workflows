@@ -2,8 +2,8 @@
 // standard (docs/v2/naslag/standaardinrichting.md). Read-only. Needs a token
 // with repo admin on the org's repos: the local `gh` login, or GH_TOKEN.
 //
-//   pnpm audit:consumers                         # every non-archived repo that uses this repo
-//   pnpm audit:consumers -- gp-map-webapp tms-test
+//   pnpm consumer:audit                         # every non-archived repo that uses this repo
+//   pnpm consumer:audit -- gp-map-webapp tms-test
 //
 // One line per finding: <repo>  <area>  <finding>. Exit 1 when anything is off.
 // What the audit expects of a repo depends on what the repo calls: a repo that
@@ -91,7 +91,7 @@ for (const repo of repos) {
     // every gap would only bury the findings of the repos already on v2.
     const onMain = c.workflows.filter(w => new RegExp(`${ORG}/workflows/\\.github/(workflows|actions)/[^@\\s]*@main`).test(w.text));
     if (onMain.length > 0 && !/@v2\b/.test(c.all)) {
-        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with \`pnpm migrate-consumer -- ${repo}\``);
+        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with \`pnpm consumer:migrate -- ${repo}\``);
         continue;
     }
 
@@ -435,7 +435,7 @@ for (const repo of repos) {
     // off: they open PRs against main, which check-pr refuses for dependabot/* when there is develop.
     // GET vulnerability-alerts: 204 when on, 404 when off.
     if ((await get('/repos/{owner}/{repo}/vulnerability-alerts', p)) === null) {
-        say(repo, 'dependabot', 'Dependabot alerts off: known vulnerabilities on the default branch go unseen; `pnpm setup-consumer` turns them on');
+        say(repo, 'dependabot', 'Dependabot alerts off: known vulnerabilities on the default branch go unseen; `pnpm consumer:setup` turns them on');
     } else {
         const open = await get<{ security_advisory: { severity: string } }[]>('/repos/{owner}/{repo}/dependabot/alerts', { ...p, state: 'open', severity: 'critical,high', per_page: 100 });
         if (open === null) say(repo, 'dependabot', 'cannot read Dependabot alerts: the token needs security_events (or Dependabot alerts: read)');
@@ -453,7 +453,7 @@ for (const repo of repos) {
         if (!envSecrets.includes('CUSTOM_GITHUB_TOKEN')) say(repo, 'secrets', `${e}: CUSTOM_GITHUB_TOKEN not on the environment (use-custom-token)`);
     }
     if (!readsTokenDirectly(c.workflows) && (await names(`/repos/{owner}/{repo}/actions/secrets`, p, 'secrets')).includes('CUSTOM_GITHUB_TOKEN')) {
-        say(repo, 'secrets', 'CUSTOM_GITHUB_TOKEN is a repo secret: no job needs it there; `pnpm setup-consumer` removes it once the environments have it');
+        say(repo, 'secrets', 'CUSTOM_GITHUB_TOKEN is a repo secret: no job needs it there; `pnpm consumer:setup` removes it once the environments have it');
     }
     if (all.includes('dependabot/*')) say(repo, 'dependabot', 'CI triggers on push to dependabot/*: same secrets as the PR run, only a duplicate run');
 }

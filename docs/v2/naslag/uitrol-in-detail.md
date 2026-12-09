@@ -87,7 +87,7 @@ De gate is het stuk waar alle events samenkomen, en de voorbeeldrepo (principe 8
 ## Beleid na de overstap
 
 - **Elke PR naar `v2` gaat langs een senior developer.** Een senior mag zijn eigen PR mergen; iedereen anders vraagt een senior om de review (afspraak, geen CODEOWNERS), en `pipeline` moet groen zijn. Een merge naar `v2` draait in elke repo die hem aanroept.
-- **Lokaal nodig:** `pnpm`, `actionlint`, `shellcheck` en `gh` (`brew install actionlint shellcheck gh`); `pnpm lint` en `pnpm test` zijn precies wat CI draait.
+- **Lokaal nodig:** `pnpm`, `actionlint`, `shellcheck` en `gh` (`brew install actionlint shellcheck gh`); `pnpm check` (lint, typecheck, test) is precies wat CI draait.
 - **Wijzigingen na "v2 is klaar":** een PR op `v2`, zoals in elke andere repo. Zo'n wijziging test je eerst door een testrepo de featurebranch te laten aanroepen (`@feature/x`): voor CI in een PR van die testrepo, voor CD via een merge naar zijn `develop` en een handmatige start vanaf `develop` naar staging ([waarom](bouwstenen.md#gate-outcomes)). Verandert er een action, zet dan in die featurebranch de interne refs tijdelijk op `@feature/x`, anders draait de oude action; vóór de merge gaan ze terug naar `@v2`. `check-pr.sh` kan dat afdwingen.
 - **Een breaking change wordt `v3`**, op dezelfde manier: een nieuwe branch die eerst alleen de testrepo's gebruiken.
 - `main` is end of life: geen wijzigingen meer, ook geen hotfixes.

@@ -2,9 +2,9 @@
 
 # Voortgang van de migratie naar v2
 
-**Stand: 25 november 2026.** 40 van de 47 repo's die Pursuit-Amsterdam/workflows gebruiken, draaien op `v2`; 15 daarvan hebben al een productiedeploy of publicatie via `v2` gehad. De 47 komen uit `pnpm audit:consumers`, die sinds #164 ook den-haag-casusregie-automations meetelt (workflows alleen op `develop`). De workflows-repo zelf telt niet mee: `main` blijft v1 tot Task 28. Gearchiveerde repo's tellen niet mee: foodcabinet-website en all-connect-solutions-website zijn gearchiveerd, unconsultants-website telt nog mee: niet zeker of die nog bij ons draait (Bas, 25 november 2026).
+**Stand: 25 november 2026.** 40 van de 47 repo's die Pursuit-Amsterdam/workflows gebruiken, draaien op `v2`; 15 daarvan hebben al een productiedeploy of publicatie via `v2` gehad. De 47 komen uit `pnpm consumer:audit`, die sinds #164 ook den-haag-casusregie-automations meetelt (workflows alleen op `develop`). De workflows-repo zelf telt niet mee: `main` blijft v1 tot Task 28. Gearchiveerde repo's tellen niet mee: foodcabinet-website en all-connect-solutions-website zijn gearchiveerd, unconsultants-website telt nog mee: niet zeker of die nog bij ons draait (Bas, 25 november 2026).
 
-Dit document houdt bij per repo hoe ver de migratie is, en wat er in `v2` nog ontbreekt. Het [implementatieplan](implementatieplan.md#plan) houdt bij hoe het gebouwd is. De stand per repo komt uit `pnpm audit:consumers` en de laatste release-run.
+Dit document houdt bij per repo hoe ver de migratie is, en wat er in `v2` nog ontbreekt. Het [implementatieplan](implementatieplan.md#plan) houdt bij hoe het gebouwd is. De stand per repo komt uit `pnpm consumer:audit` en de laatste release-run.
 
 ## Op v2, productie via v2 bewezen (15)
 
@@ -86,6 +86,7 @@ offlimits en warmtefonds springen van banner-kit 0.5 naar 0.10: vóór hun eerst
 
 | Datum | Wat |
 | --- | --- |
+| 9 december 2026 | Scripts van deze repo hernoemd naar `<area>:<action>`: `audit:consumers` → `consumer:audit`, `setup-consumer` → `consumer:setup`, `migrate-consumer` → `consumer:migrate`, `review-vaults` → `vault:review`. `lint` doet geen typecheck meer (`typecheck` apart), `check` is wat CI draait, `pr:check` draait `check-pr.sh` met `HEAD`/`BASE`/`HAS_DEVELOP` uit env. `audit:consumers:remote` weg tot `audit-consumers.yml` bestaat. De logboekregels hierboven noemen de oude namen. |
 | 9 december 2026 | Default branch van deze repo op `v2` (Task 28 stap 4). Vooraf: de rulesets op `v[0-9]*` hangen niet aan de default branch; op `main` mocht één persoon nog force pushen, die uitzondering is weg. De README op `v2` linkt voor v1 naar die op `main`. Dependabot leest zijn config alleen op de default branch en draait nu ook voor deze repo. |
 | 9 december 2026 | banner-kit 0.13.0 en 0.13.1: `init` zet een nieuwe campagnerepo direct op v2 (punt 5). De oude `deploy.yml` publiceerde de hele repo, ook `spec.json` en `_src/`, bij elke push op `main`; nu publiceert `cd.yml` alleen `site/` bij een release. Les: `pnpm publish` haalt `packageManager` uit de gepubliceerde `package.json`, dus een pakket kan dat veld niet aan afnemers doorgeven. Daarom test je een scaffold vanuit het gepubliceerde pakket (of `pnpm pack`), niet vanuit de repo. |
 | 9 december 2026 | provincie-utrecht-demo wordt binnenkort gearchiveerd; geen migratie. Nagelopen op 8 december: 1Password staat sinds `e889b4f` (11 februari 2026) uit in CD, `APP_PASSWORD` komt bij runtime uit Vercel, `build` is groen zonder env; geen tests; `storybook-cd.yml` luistert op `develop`, die er niet is. CI faalt sinds juni met `startup_failure`; productie werkt (v2026.10.06.1). |

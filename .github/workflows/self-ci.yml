@@ -1,6 +1,6 @@
 name: Continuous Integration
 
-# CI of this repo itself: the same `pnpm lint` and `pnpm test` a developer
+# CI of this repo itself: the same `pnpm check` (lint, typecheck, test) a developer
 # runs locally (see package.json). actionlint covers every workflow and
 # action, shellcheck the scripts, the node tests the merge rules and the
 # steps of the actions and workflows.
@@ -48,8 +48,5 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           command -v shellcheck >/dev/null || { echo "::error::shellcheck is not on this runner"; exit 1; }
 
-      - name: Lint workflows, actions and scripts
-        run: pnpm lint
-
-      - name: Test the check-pr rules
-        run: pnpm test
+      - name: Lint, typecheck and test
+        run: pnpm check

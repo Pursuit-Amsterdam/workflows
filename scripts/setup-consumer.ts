@@ -3,8 +3,8 @@
 // branch, the release-tag ruleset, and then the classic branch protection goes.
 // What a repo gets depends on what its workflows call, as in the audit.
 //
-//   pnpm setup-consumer -- tellr-website            # dry run: what would change
-//   pnpm setup-consumer -- tellr-website --apply    # make those changes
+//   pnpm consumer:setup -- tellr-website            # dry run: what would change
+//   pnpm consumer:setup -- tellr-website --apply    # make those changes
 //
 // One line per item: <repo>  <kind>  <what>. Kinds: create, update, remove
 // (changes), todo (for an admin: values this script cannot know) and note
@@ -28,7 +28,7 @@ const args = process.argv.slice(2).filter(a => a !== '--');
 const apply = args.includes('--apply');
 const repos = args.filter(a => !a.startsWith('--'));
 if (repos.length === 0) {
-    console.error('usage: pnpm setup-consumer -- <repo>... [--apply]');
+    console.error('usage: pnpm consumer:setup -- <repo>... [--apply]');
     process.exit(2);
 }
 

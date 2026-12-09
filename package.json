@@ -5,13 +5,15 @@
   "type": "module",
   "packageManager": "pnpm@11.28.5",
   "scripts": {
-    "lint": "actionlint && shellcheck -s bash check-pr.sh tests/fakes/*/* && tsc",
+    "lint": "actionlint && shellcheck -s bash check-pr.sh tests/fakes/*/*",
+    "typecheck": "tsc",
     "test": "node --test 'scripts/lib/*.test.ts' 'tests/*.test.ts'",
-    "audit:consumers": "node scripts/audit-consumers.ts",
-    "audit:consumers:remote": "gh workflow run audit-consumers.yml --ref v2",
-    "setup-consumer": "node scripts/setup-consumer.ts",
-    "migrate-consumer": "node scripts/migrate-consumer.ts",
-    "review-vaults": "node scripts/review-vaults.ts"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "consumer:audit": "node scripts/audit-consumers.ts",
+    "consumer:migrate": "node scripts/migrate-consumer.ts",
+    "consumer:setup": "node scripts/setup-consumer.ts",
+    "pr:check": "bash check-pr.sh",
+    "vault:review": "node scripts/review-vaults.ts"
   },
   "devDependencies": {
     "@octokit/rest": "22.0.1",
