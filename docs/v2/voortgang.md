@@ -45,7 +45,7 @@ offlimits en warmtefonds springen van banner-kit 0.5 naar 0.10: vóór hun eerst
 
 | Groep | Repo's | Wat het vraagt |
 | --- | --- | --- |
-| `migrate-consumer` kan het | provincie-utrecht-demo | routine. Geen tests, dus `test` uit `checks`; `storybook-cd.yml` weg (luistert op `develop`, die er niet is). Geen 1Password: sinds `e889b4f` (11 februari 2026) staat het uit in CD, `APP_PASSWORD` komt bij runtime uit Vercel, en `build` is groen zonder env (nagelopen 8 december 2026) |
+| Wordt gearchiveerd, besloten | provincie-utrecht-demo | geen migratie: de repo wordt binnenkort gearchiveerd (bevestigd 9 december 2026). Telt daarna niet meer mee. Nagelopen voor het geval dat: zou routine zijn (geen tests, geen 1Password; zie het logboek van 8 december) |
 | Gaat niet naar v2, besloten ([Task 31](implementatieplan.md#task-31-den-haag-casusregie-automations-op-v2-handwerk)) | den-haag-casusregie-automations | wordt niet gemigreerd (Bas, 8 december 2026). Tim bouwt eigen workflows in de repo (#134 daar, draft); daarna roept hij de workflows-repo niet meer aan en valt hij uit de telling |
 | Blueprint-familie ([Task 29](implementatieplan.md#plan)) | automations-blueprint, bnext-automations, gp-groot-automations, integrators-automations, sluyter-logistics-automations | Python en Swarm, met Sam |
 
@@ -86,6 +86,7 @@ offlimits en warmtefonds springen van banner-kit 0.5 naar 0.10: vóór hun eerst
 
 | Datum | Wat |
 | --- | --- |
+| 9 december 2026 | provincie-utrecht-demo wordt binnenkort gearchiveerd; geen migratie. Nagelopen op 8 december: 1Password staat sinds `e889b4f` (11 februari 2026) uit in CD, `APP_PASSWORD` komt bij runtime uit Vercel, `build` is groen zonder env; geen tests; `storybook-cd.yml` luistert op `develop`, die er niet is. CI faalt sinds juni met `startup_failure`; productie werkt (v2026.10.06.1). |
 | 8 december 2026 | Default branch op `v2` hoeft niet te wachten tot alle repo's over zijn (Bas); het besluit van 27 oktober vervalt. Consumers pinnen een expliciete ref, dus v1-repo's merken niets. Nog op v1: de blueprint-familie (5) en den-haag (tot #134 daar). |
 | 8 december 2026 | den-haag-casusregie-automations wordt niet gemigreerd (Bas); Task 31 vervalt. Tim vervangt `vm-cd@main` door een eigen `deploy.yml` met secrets uit Azure Key Vault (#134 in die repo, draft sinds 13 november; D-143). Die branch roept de workflows-repo niet meer aan. Tot de merge blijft de repo onder "Nog v1" en in de telling. `redis` en `playwright-browsers` in `ci.yml` blijven: algemeen bruikbaar. |
 | 26 november 2026 | Task 33 klaar. Eerste `pnpm audit:consumers` met de alerts aan (stap 7): 191 critical en 1322 high open in 26 repo's, het meest in big-chef-webapp, translations-management-dashboard, tms-test, qpido-website en pursuit-projects-dashboard. 11 repo's met alerts hebben geen `dependabot.yml`. De audit vraagt een GitHub Packages-registry nu alleen waar een `package.json` `@pursuit-amsterdam/*` gebruikt. |
