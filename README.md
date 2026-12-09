@@ -14,8 +14,8 @@ Een repo krijgt drie aanroepende workflows en een vaste inrichting van GitHub. W
 | Je begint met | Doe dit |
 | --- | --- |
 | Een nieuw Next.js-project op Vercel | Begin vanaf [template-nextjs-vercel](https://github.com/Pursuit-Amsterdam/template-nextjs-vercel): de workflows staan er al in. |
-| Een bestaande repo op v1 | `pnpm migrate-consumer -- <repo>` herschrijft de workflows en opent draft-PR's. |
-| Elke repo, na de merge | `pnpm setup-consumer -- <repo> --apply` zet environments, rulesets en de tag-ruleset goed. |
+| Een bestaande repo op v1 | `pnpm consumer:migrate -- <repo>` herschrijft de workflows en opent draft-PR's. |
+| Elke repo, na de merge | `pnpm consumer:setup -- <repo> --apply` zet environments, rulesets en de tag-ruleset goed. |
 
 Wat een repo nodig heeft, van branchregels tot secrets per environment, staat in de [standaardinrichting](docs/v2/naslag/standaardinrichting.md).
 
@@ -198,10 +198,10 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 
 | Script | Wat het doet |
 | --- | --- |
-| `pnpm audit:consumers [-- <repo> …]` | Controleert elke repo tegen de standaardinrichting. Alleen lezen. |
-| `pnpm setup-consumer -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een CODEOWNERS meldt het als `todo`. |
-| `pnpm migrate-consumer -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
-| `pnpm review-vaults [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
+| `pnpm consumer:audit [-- <repo> …]` | Controleert elke repo tegen de standaardinrichting. Alleen lezen. |
+| `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een CODEOWNERS meldt het als `todo`. |
+| `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
+| `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
 
 ## Aan deze repo werken
 
@@ -210,7 +210,10 @@ Werk aan v2 gaat via een `feature/*`-branch vanaf `v2` en een PR naar `v2`. Een 
 Je hebt nodig: Node uit `.nvmrc` (`nvm use`), pnpm, `actionlint`, `shellcheck` en `gh`. Op macOS: `brew install pnpm actionlint shellcheck gh`. Node 26 levert geen corepack meer; pnpm kiest zelf de versie uit `packageManager`.
 
 1. Installeer de dependencies met `pnpm install`.
-2. Draai `pnpm lint`: actionlint, shellcheck en de typecheck van de scripts.
-3. Draai `pnpm test`: de cases van check-pr en de deploy-actions, en de tests van de scripts.
+2. Draai `pnpm check`: dat is wat CI draait.
+   - `pnpm lint`: actionlint en shellcheck
+   - `pnpm typecheck`: de typecheck van de scripts
+   - `pnpm test`: de cases van check-pr en de deploy-actions, en de tests van de scripts
+3. Eén geval van check-pr: `HEAD=feature/x BASE=v2 HAS_DEVELOP=false pnpm pr:check`.
 
-CI draait precies deze twee commando's. Een PR naar `v2` heeft een groene `pipeline` nodig en de review van een senior; een senior mag een eigen PR zonder review mergen.
+CI draait `pnpm check`. Een PR naar `v2` heeft een groene `pipeline` nodig en de review van een senior; een senior mag een eigen PR zonder review mergen.

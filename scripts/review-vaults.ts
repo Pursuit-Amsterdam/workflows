@@ -9,11 +9,11 @@
 // NEXT_PUBLIC_* value is a password (then it is not a build-arg), or when a
 // value is short (masking a short value damages every log line with it).
 //
-//   pnpm review-vaults                         # every consumer repo
-//   pnpm review-vaults -- gp-map-webapp tellr-webapp
-//   pnpm review-vaults -- --list               # only which repo uses which item, no 1Password access
-//   pnpm review-vaults -- --apply              # ask per field, and change the type on "y"
-//   pnpm review-vaults -- --env staging        # only the items of that environment (also ci, or a workflow file name)
+//   pnpm vault:review                         # every consumer repo
+//   pnpm vault:review -- gp-map-webapp tellr-webapp
+//   pnpm vault:review -- --list               # only which repo uses which item, no 1Password access
+//   pnpm vault:review -- --apply              # ask per field, and change the type on "y"
+//   pnpm vault:review -- --env staging        # only the items of that environment (also ci, or a workflow file name)
 //
 // Dry run by default: every field whose fix is a type change (plain to
 // password, or a NEXT_PUBLIC_ password to text) is listed. With --apply, in a

@@ -310,7 +310,7 @@ const LIGHT_FILE = [
     '# Anyone with write access merges without a review and may create a release',
     '# tag; the checks still apply. Back to standard: make the line',
     '# `* @Pursuit-Amsterdam/senior-developers` again, then run',
-    '# `pnpm setup-consumer -- big-chef-webapp --apply`.',
+    '# `pnpm consumer:setup -- big-chef-webapp --apply`.',
     '* @matthijs-pursuit',
     '',
 ].join('\n');

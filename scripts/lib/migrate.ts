@@ -285,7 +285,7 @@ const V2_HEADER = [
     /^# Anyone with write access merges without a review/,
     /^# tag; the checks still apply\./,
     /^# `\* @Pursuit-Amsterdam\/senior-developers` again, then run/,
-    /^# `pnpm setup-consumer -- [\w.-]+ --apply`\./,
+    /^# `pnpm consumer:setup -- [\w.-]+ --apply`\./,
 ];
 
 /**

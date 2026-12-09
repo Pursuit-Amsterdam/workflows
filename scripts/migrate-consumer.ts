@@ -2,8 +2,8 @@
 // applied to a fresh clone, then (with --apply) draft PRs and the environment
 // variables. Dry run by default: it prints what it would change and the diff.
 //
-//   pnpm migrate-consumer -- qpido-website            # dry run
-//   pnpm migrate-consumer -- qpido-website --apply    # push, open draft PRs, set variables
+//   pnpm consumer:migrate -- qpido-website            # dry run
+//   pnpm consumer:migrate -- qpido-website --apply    # push, open draft PRs, set variables
 //
 // v2 uses no CODEOWNERS (Task 32): the * line and the senior team go, and with
 // them the file when nothing else is left.
@@ -29,7 +29,7 @@ const args = process.argv.slice(2).filter(a => a !== '--');
 const apply = args.includes('--apply');
 const [repo] = args.filter(a => !a.startsWith('--'));
 if (!repo) {
-    console.error('usage: pnpm migrate-consumer -- <repo> [--apply]');
+    console.error('usage: pnpm consumer:migrate -- <repo> [--apply]');
     process.exit(2);
 }
 const p = { owner: ORG, repo };
@@ -93,7 +93,7 @@ try {
     // --- what the rewrite cannot see: secrets and environments
     const written = [...m.files.values()].filter((t): t is string => t !== null).join('\n');
     if (written.includes('use-custom-token: true')) {
-        m.checklist.push('`use-custom-token`: the shared package PAT (1Password) as secret `CUSTOM_GITHUB_TOKEN` on `integration` and the deploy environments, and as Dependabot secret; `pnpm setup-consumer` lists what is missing after the merge, and removes the old repo secret once the environments have it.');
+        m.checklist.push('`use-custom-token`: the shared package PAT (1Password) as secret `CUSTOM_GITHUB_TOKEN` on `integration` and the deploy environments, and as Dependabot secret; `pnpm consumer:setup` lists what is missing after the merge, and removes the old repo secret once the environments have it.');
     }
     const envs = ((await get<{ environments: { name: string }[] }>('/repos/{owner}/{repo}/environments', p))?.environments ?? []).map(e => e.name);
 
@@ -130,7 +130,7 @@ try {
     const summary = m.report.map(l => `- ${l}`).join('\n');
     const after = [
         ...(hasDevelop ? [`Merge the PR to \`${main}\` first, then the one to \`develop\`, shortly after each other: in between, a merge to \`develop\` deploys nothing (or twice).`] : []),
-        `After the merge: \`pnpm setup-consumer -- ${repo} --apply\` in Pursuit-Amsterdam/workflows (rulesets with the new check names, branch rules on the environments, tag ruleset), then \`pnpm audit:consumers -- ${repo}\`.`,
+        `After the merge: \`pnpm consumer:setup -- ${repo} --apply\` in Pursuit-Amsterdam/workflows (rulesets with the new check names, branch rules on the environments, tag ruleset), then \`pnpm consumer:audit -- ${repo}\`.`,
         'Deploy secrets on the environments (`VERCEL_TOKEN`, `OP_SERVICE_ACCOUNT_TOKEN`): see the `todo` lines of setup-consumer.',
         'A CI that was red for a while shows hidden lint or test errors once the install works: expect a fix in this PR.',
         'After the merge to the deploy branch: check the first CD run (Actions → Continuous Deployment).',
