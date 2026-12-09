@@ -3,7 +3,7 @@
 Gedeelde GitHub Actions-workflows en composite actions voor de repo's van Pursuit-Amsterdam. Niets hier draait op zichzelf: je repo roept een workflow aan met `@v2`, en de logica staat hier.
 
 - **v2** is de branch `v2`. Nieuwe en gemigreerde repo's pinnen `@v2`.
-- **v1** staat alleen op `main` (`web-ci`, `web-cd`, `vm-cd` en de rest). Repo's die nog op v1 draaien, pinnen `@main` en merken niets van `v2`.
+- **v1** staat alleen op `main` (`web-ci`, `web-cd`, `vm-cd` en de rest). Repo's die nog op v1 draaien, pinnen `@main` en merken niets van `v2`. Hun uitleg staat in de [README op `main`](https://github.com/Pursuit-Amsterdam/workflows/blob/main/README.md).
 
 Waarom v2 zo in elkaar zit, staat in [docs/v2](docs/v2/README.md). Hoe ver elke repo is, staat in [voortgang](docs/v2/voortgang.md).
 
