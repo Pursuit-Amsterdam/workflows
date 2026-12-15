@@ -892,6 +892,8 @@ Nieuwe input `version-file`, met de waarde `package.json` (default) of `pyprojec
 
 De integratie met v2 (leestoken, drift-check, template-grens) staat in een apart [voorstel](voorstel-automations.md) (3 november 2026).
 
+**Bijgewerkt 15 december 2026.** schotpoort-automations (Tim, sinds 4 december 2026, template `v0.7.1`) is een vierde instantie; gp-groot is er nu ook een (`v0.7.0`). Alle vier nagelopen in het [voorstel](voorstel-automations.md#wat-de-instanties-nu-draaien). Twee nieuwe delen daar: de instantie bezit haar eigen workflows (`review .github/**` in de MANIFEST, deel 3), en de blueprint releaset via een draft die een senior publiceert, omdat de tag-ruleset de tag van `blueprint-release.yml` weigert (deel 6).
+
 **Wat het is.** automations-blueprint is een "fork-and-fill"-skelet: FastAPI-API plus Celery-worker (`apps/backend`, uv) en een Next.js-dashboard (`apps/web`), als Turborepo met in `apps/backend/package.json` dunne `uv run`-scripts voor `lint`, `test` en `build`. integrators-automations (template v0.6.2, actief, VM 20.229.241.18 met Key Vault) en bnext-automations (v0.4.0, actief) zijn instanties: `template/sync.py` haalt de template-bestanden op, en het MANIFEST markeert `.github/**` als `sync`. **De workflows van een instantie zijn dus eigendom van de blueprint**; `template-drift.yml` meldt elke lokale wijziging als drift. gp-groot-automations is de voorloper zonder template (stil sinds 19 augustus 2026, branch `port-to-blueprint`, VM 4.231.114.19). sluyter-logistics-automations is één Python 3.13-app op een Azure Queue (stil sinds mei 2026) met alleen `release.yml`: bij een release een image naar GHCR via `setup-version` en `run-docker-build-push` rechtstreeks op `@main`.
 
 **Wat ze draaien (v1):** `web-ci` en `backend-ci` (die laatste slaat al zijn stappen over, zie de [auditbevindingen](naslag/auditbevindingen.md)), een eigen `image-ci.yml` (paths-filter, Docker-build met health-probe), `check-pr`, en `cd.yml` op een `v*`-tag naar `vm-cd` met `migrate-image`, 1Password uit `vars`, bij integrators ook `migrate-env` en een environment-keuze. Geen staging.
@@ -904,9 +906,9 @@ De integratie met v2 (leestoken, drift-check, template-grens) staat in een apart
 - [ ] **Rode CI.** In v2 draaien `ruff` en `pytest` echt. Per instantie een opruim-PR inplannen.
 
 **Stappen:**
-- [ ] Stap 1: automations-blueprint naar v2, één PR naar `main`: `ci.yml` (twee jobs: `run-ci` en `run-ci-images`, `image-ci.yml` weg), `cd.yml` (gate + cd-swarm, `release: published` in plaats van de tag-push), `check-pr.yml`, `CODEOWNERS`. Daarna een template-versie taggen.
-- [ ] Stap 2: `template/sync.py` in integrators-automations en bnext-automations; per repo `setup-consumer --apply` (tag-ruleset, `production` alleen tags `v*`), `VM_SSH_*`, `OP_VAULT`/`OP_ITEM` op `production`; eerste release door een senior.
-- [ ] Stap 3: gp-groot-automations pas na de merge van `port-to-blueprint`; dan komt v2 mee met de sync.
+- [ ] Stap 1: automations-blueprint naar v2, één PR naar `main`: de MANIFEST met `review .github/**` ([voorstel deel 3](voorstel-automations.md#3-de-instantie-bezit-haar-ci-en-cd)), `ci.yml` (twee jobs: `run-ci` en `run-ci-images`, `image-ci.yml` weg), `cd.yml` (gate + cd-swarm, `release: published` in plaats van de tag-push), `check-pr.yml`, `blueprint-release.yml` met een draft in plaats van een tag ([deel 6](voorstel-automations.md#6-releases-één-model-dat-van-v2)). Geen `CODEOWNERS` (Task 32). Daarna een template-versie taggen.
+- [ ] Stap 2: `template/sync.py` in bnext-automations, schotpoort-automations en integrators-automations; de v2-aanroepen in de eigen `.github/`; per repo `consumer:setup --apply` (tag-ruleset, `production` alleen tags `v*`), `VM_SSH_*`, `OP_VAULT`/`OP_ITEM` op `production`; eerste release door een senior. bnext heeft de rulesets al (15 december 2026).
+- [ ] Stap 3: gp-groot-automations ~~pas na de merge van `port-to-blueprint`~~: is nu een instantie op `v0.7.0`, dus zoals stap 2. `NPM_TOKEN` wordt `CUSTOM_GITHUB_TOKEN`.
 - [ ] Stap 4: sluyter-logistics-automations, na een levensteken van Sam: `release.yml` op `@v2` (beide actions blijven bestaan met dezelfde interface), plus `check-pr.yml`, `CODEOWNERS` en een `ci.yml` met een `package.json` met `"lint": "uv run ruff check ."`.
 
 ### Task 30: lichte bescherming uit CODEOWNERS
