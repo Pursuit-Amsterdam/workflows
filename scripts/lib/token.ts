@@ -1,5 +1,6 @@
-// Where CUSTOM_GITHUB_TOKEN belongs: the shared PAT (packages:read) that reads
-// the private @pursuit-amsterdam packages. A job sees an environment secret only
+// Where CUSTOM_GITHUB_TOKEN belongs: the shared classic PAT that reads the
+// private @pursuit-amsterdam packages (and, with its repo scope, private repos:
+// see docs/v2/beslissingen.md). A job sees an environment secret only
 // when it runs in that environment, so the token goes on every environment whose
 // jobs install private packages, and nowhere else. Dependabot secrets have no
 // environments: Dependabot gets it as a repo-level Dependabot secret.

@@ -1,6 +1,8 @@
 # Voorstel: de automations-familie op workflows v2
 
 > Status: **voorstel, om te bespreken met Sam** (3 november 2026). Hoort bij [Task 29](implementatieplan.md#task-29-de-blueprint-familie-en-sluyter-op-v2-groep-c-handwerk-met-sam).
+>
+> **Bijgewerkt 14 december 2026.** Het gedeelde `CUSTOM_GITHUB_TOKEN` heeft de scope `repo` en leest dus ook de blueprint ([besluit](beslissingen.md#decided)). Deel 1 (een tweede token) vervalt. In bnext werken de drift-check en de spec-check.
 
 De automations-repo's zijn geen gewone afnemers. Hun workflows komen uit een template, en twee repo's installeren code uit een andere private repo. Dit voorstel beschrijft hoe dat werkt, wat er nu misgaat, en hoe de familie op v2 komt zonder het template-model te breken.
 
@@ -18,10 +20,10 @@ automations-blueprint is geen package maar een volledige applicatie, die een ins
 
 | Repo | Rol | `template/VERSION` | Stand |
 | --- | --- | --- | --- |
-| automations-blueprint | template | `v0.1.0` (bewust: de blueprint volgt zichzelf niet) | laatste tag `v0.5.0` |
-| bnext-automations | instantie | `v0.4.0` | sync-commits per tag (v0.2.1 → v0.4.0); één versie achter |
-| integrators-automations | instantie | `v0.6.2` | eigen releases in `VERSION`; deelt de git-geschiedenis met de blueprint |
-| gp-groot-automations | voorloper | geen | branch `port-to-blueprint`, nog niet gemerged |
+| automations-blueprint | template | `v0.1.0` (bewust: de blueprint volgt zichzelf niet) | laatste tag `v0.8.2` (14 december 2026; op 3 november `v0.5.0`) |
+| bnext-automations | instantie | `v0.8.1` (op 3 november `v0.4.0`) | drift- en spec-check groen (14 december 2026) |
+| integrators-automations | instantie | `v0.6.2` | eigen releases in `VERSION`; deelt de git-geschiedenis met de blueprint; drift-check rood (laatste run 20 november 2026) |
+| gp-groot-automations | instantie (eerst voorloper) | `v0.7.0` | `template/VERSION` staat nu op de default branch; drift-check rood (laatste run 7 december 2026) |
 | sluyter-logistics-automations | los, geen template | geen | installeert web-essentials-py via een uv git-source |
 
 ## Wat er nu misgaat
@@ -34,17 +36,19 @@ De runs van 16 tot en met 28 oktober 2026 in integrators en bnext laten vijf pro
    fatal: could not read Username for 'https://github.com'
    ```
    De blueprint is privé, en `sync.py` clonet zonder token. De `GITHUB_TOKEN` van een instantie kan geen andere repo lezen.
+
+   **Opgelost in bnext (14 december 2026).** `template-drift.yml` uit de blueprint zet git `url.insteadOf` met `CUSTOM_GITHUB_TOKEN`, en de check meldt `No drift: every template-owned file matches v0.8.1`. integrators (`v0.6.2`) en gp-groot (`v0.7.0`) hebben die stap nog niet; hun drift-check blijft rood tot een sync naar `v0.8.1` of later.
 2. **integrators gebruikt `template/VERSION` voor de eigen releases.** `v0.6.1` en `v0.6.2` zijn releases van integrators; de blueprint heeft geen tag boven `v0.5.0` (`v0.6.0` is op 30 september 2026 verwijderd). Ook met een token faalt de check dus. "template v0.6.2" in Task 29 klopt daarom niet.
-3. **bnext heeft geen spec-check.** Die kwam in `v0.5.0`, en bnext staat op `v0.4.0`.
+3. **bnext heeft geen spec-check.** Die kwam in `v0.5.0`, en bnext staat op `v0.4.0`. **Opgelost (14 december 2026):** bnext staat op `v0.8.1`, en spec-check is groen.
 4. **Er is geen token dat een private repo mag lezen.** Op drie plekken is dat nodig:
 
    | Waar | Wat | Nu |
    | --- | --- | --- |
-   | `sync.py check` in CI | de blueprint clonen | geen token, dus rood |
+   | `sync.py check` in CI | de blueprint clonen | bnext: `CUSTOM_GITHUB_TOKEN`, groen; integrators en gp-groot: geen token, dus rood |
    | `uv sync` in CI | web-essentials-py als git-source | sluyter: een eigen repo-secret `CUSTOM_GITHUB_TOKEN` |
    | Docker-build | idem, via BuildKit-secret `GITHUB_TOKEN` en `git config url.insteadOf` | idem |
 
-   Het v2-`CUSTOM_GITHUB_TOKEN` helpt niet: dat is een klassieke PAT met alleen `packages:read` ([besluit van 2 november 2026](beslissingen.md#decided)), en daarmee clone je geen repo. Lokaal speelt het niet: daar gebruikt git de login van de developer.
+   ~~Het v2-`CUSTOM_GITHUB_TOKEN` helpt niet: dat is een klassieke PAT met alleen `packages:read`, en daarmee clone je geen repo.~~ **Bijgesteld (14 december 2026):** het helpt wel. Het gedeelde token is de PAT van Sam met `repo` en `read:packages` ([besluit](beslissingen.md#decided)), en daarmee clone je elke private repo van de org. Lokaal speelt het niet: daar gebruikt git de login van de developer.
 5. **Rood blokkeert niets.** v2 verplicht alleen `run-ci / pipeline` (en `run-ci-images / pipeline`). Drift- en spec-check staan erbuiten, dus een rode drift-check valt niemand op.
 
 Verder: `cd.yml` op `main` van de blueprint gebruikt al `VM_SSH_*` (commit d22bba5), maar geeft nog `keyvault-name` en `AZURE_CREDENTIALS` mee. `vm-cd@main` en `cd-swarm@v2` kennen die niet. Key Vault blijft [buiten v2](implementatieplan.md#task-29-de-blueprint-familie-en-sluyter-op-v2-groep-c-handwerk-met-sam).
@@ -54,6 +58,8 @@ Verder: `cd.yml` op `main` van de blueprint gebruikt al `VM_SSH_*` (commit d22bb
 Het voorstel bestaat uit vijf delen. Deel 1 raakt ook andere repo's; deel 2 tot en met 5 gaan alleen over de familie.
 
 ### 1. Eén leestoken voor private repo's
+
+**Vervallen (14 december 2026).** `CUSTOM_GITHUB_TOKEN` heeft `repo` en leest dus ook private repo's. v2 geeft hem al door aan `setup-python` (`github-token`, git `url.insteadOf` tijdens `uv sync`) en als BuildKit-secret `GITHUB_TOKEN` in `ci-images` en `cd-swarm`. Een tweede token is niet nodig. Hij mag wel meer dan lezen; een token die alleen leest staat [open](beslissingen.md#open). De tekst hieronder blijft als achtergrond.
 
 Nodig is een token met alleen **Contents: read** op de repo's waarvan code wordt opgehaald: nu automations-blueprint en web-essentials-py.
 
@@ -98,8 +104,8 @@ Dit is werk voor Sam, in de blueprint.
 Een check die niet verplicht is, gaat ongemerkt rood. Daarom gaan beide checks in de verplichte pipeline.
 
 - **Spec-check** wordt een script in `apps/backend/package.json` (bijvoorbeeld `check:specs`, met de twee nepwaarden voor `ENCRYPTION_KEY1` en `JWT_SECRET_KEY` erin). `ci.yml` draait het via turbo, dus het valt onder `run-ci / pipeline`. `spec-check.yml` verdwijnt.
-- **Drift-check** heeft het leestoken nodig en draait daarom op `integration`. Twee mogelijkheden:
-  - ook een script (`check:template`), als `ci.yml` het leestoken aan de checks doorgeeft;
+- **Drift-check** heeft `CUSTOM_GITHUB_TOKEN` nodig en draait daarom op `integration`. Twee mogelijkheden:
+  - ook een script (`check:template`), als `ci.yml` `CUSTOM_GITHUB_TOKEN` ook aan de checks doorgeeft (nu alleen tijdens `uv sync`);
   - of `template-drift.yml` blijft, en `setup-consumer` zet hem als tweede verplichte check in de rulesets van instanties.
 
   Voorkeur: het script. Dan blijft er één verplichte check, zoals in elke andere repo.
@@ -115,24 +121,24 @@ Een check die niet verplicht is, gaat ongemerkt rood. Daarom gaan beide checks i
 
 De volgorde volgt uit de afhankelijkheden: eerst het token, dan v2, dan de blueprint, dan de instanties.
 
-1. **Handwerk:** het leestoken. De App via een org-owner (samen met het verzoek voor de audit-app), of eerst een fine-grained PAT. Waarde of sleutel in 1Password.
-2. **v2:** het leestoken in `ci.yml`, `ci-images.yml` en `cd-swarm.yml`, plus `setup-consumer` en de audit. Met tests, en bewezen in een voorbeeldrepo met een private git-source.
-3. **Blueprint (Sam):** `sync.py` met token, dunne `.github/**`, `check:specs` en `check:template` als scripts, Key Vault-inputs uit `cd.yml`. Daarna een nieuwe tag.
-4. **bnext:** sync naar de nieuwe tag (vanaf `v0.4.0`, dus ook alles uit `v0.5.0`), `setup-consumer --apply`, eerste release door een senior.
+1. ~~**Handwerk:** het leestoken. De App via een org-owner (samen met het verzoek voor de audit-app), of eerst een fine-grained PAT. Waarde of sleutel in 1Password.~~ Vervallen: `CUSTOM_GITHUB_TOKEN` kan het al (14 december 2026).
+2. ~~**v2:** het leestoken in `ci.yml`, `ci-images.yml` en `cd-swarm.yml`, plus `setup-consumer` en de audit. Met tests, en bewezen in een voorbeeldrepo met een private git-source.~~ Vervallen: v2 geeft `CUSTOM_GITHUB_TOKEN` al door aan `setup-python` en de Docker-build.
+3. **Blueprint (Sam):** `sync.py` met token (klaar: `template-drift.yml` geeft `CUSTOM_GITHUB_TOKEN` mee via `url.insteadOf`), dunne `.github/**`, `check:specs` en `check:template` als scripts, Key Vault-inputs uit `cd.yml`. Daarna een nieuwe tag.
+4. **bnext:** sync naar de nieuwe tag (klaar: `v0.8.1`, 14 december 2026), `setup-consumer --apply`, eerste release door een senior.
 5. **integrators:** eerst `VERSION` rechtzetten (deel 2), dan dezelfde stappen als bnext.
-6. **gp-groot:** pas na de merge van `port-to-blueprint`; v2 komt dan mee met de eerste sync.
-7. **sluyter:** het leestoken in plaats van de eigen PAT, `release.yml` op `@v2`, plus `check-pr.yml` en `ci.yml`. Of via Azure Artifacts, als dat [voorstel](voorstel-azure-artifacts.md) wordt gekozen; de blueprint-clone heeft het leestoken dan nog steeds nodig.
+6. **gp-groot:** ~~pas na de merge van `port-to-blueprint`~~ is nu een instantie op `v0.7.0`; v2 komt mee met de volgende sync.
+7. **sluyter:** `CUSTOM_GITHUB_TOKEN` in plaats van de eigen PAT, `release.yml` op `@v2`, plus `check-pr.yml` en `ci.yml`. Of via Azure Artifacts, als dat [voorstel](voorstel-azure-artifacts.md) wordt gekozen; de blueprint-clone heeft `CUSTOM_GITHUB_TOKEN` dan nog steeds nodig.
 
 Reken op rode CI bij de eerste run van elke instantie: in v2 draaien `ruff` en `pytest` echt.
 
 ## Te beslissen
 
-1. Het leestoken: een GitHub App (aanbevolen) of een fine-grained PAT? Wie maakt hem aan?
-2. De naam van het secret, of van de twee App-secrets.
+1. ~~Het leestoken: een GitHub App (aanbevolen) of een fine-grained PAT? Wie maakt hem aan?~~ Besloten (Bas, 14 december 2026): geen tweede token, voorlopig `CUSTOM_GITHUB_TOKEN`. Een token die alleen leest staat [open](beslissingen.md#open).
+2. ~~De naam van het secret, of van de twee App-secrets.~~ Vervallen: `CUSTOM_GITHUB_TOKEN`.
 3. ~~`CODEOWNERS` als `review` in het MANIFEST?~~ Vervallen: geen CODEOWNERS (Task 32).
 4. Spec- en drift-check als scripts onder `run-ci / pipeline`, of drift als tweede verplichte check?
 5. integrators: op welke blueprint-tag staan de template-bestanden echt?
-6. web-essentials-py: git-source met het leestoken (optie A van [Task 22e](implementatieplan.md#task-22e-web-essentials-py-op-v2-python-pakket)) of Azure Artifacts (optie C)?
+6. web-essentials-py: git-source met `CUSTOM_GITHUB_TOKEN` (optie A van [Task 22e](implementatieplan.md#task-22e-web-essentials-py-op-v2-python-pakket)) of Azure Artifacts (optie C)?
 
 ## Bronnen
 

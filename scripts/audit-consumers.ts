@@ -329,7 +329,9 @@ for (const repo of repos) {
         const integration = envName('integration');
         if (integration !== undefined) {
             for (const s of await names(`/repos/{owner}/{repo}/environments/{environment_name}/secrets`, { ...p, environment_name: integration }, 'secrets')) {
-                if (s === 'CUSTOM_GITHUB_TOKEN') continue; // reads packages only; CI needs it
+                // CI needs it. It has repo scope for now, so a PR run sees a token that can
+                // write: accepted until it is read-only (docs/v2/beslissingen.md, open).
+                if (s === 'CUSTOM_GITHUB_TOKEN') continue;
                 if (s !== 'OP_SERVICE_ACCOUNT_TOKEN') say(repo, 'secrets', `integration has secret ${s}: a PR run must not see deploy credentials`);
                 else if (!/onepassword[-_]item/.test(all)) say(repo, 'secrets', 'integration has OP_SERVICE_ACCOUNT_TOKEN but CI loads no 1Password item: every PR run can read it');
             }
