@@ -29,6 +29,7 @@ Wat de workflows moeten kunnen, afgeleid uit de huidige repo's. De laatste kolom
 | 18 | Images bouwen en pushen terwijl de VM nog niet bestaat | bestaat al in vm-cd (`deploy-enabled`) | [2](principes.md#p-green) |
 | 19 | Pakketten publiceren naar GitHub Packages bij een release, zoals de private `@pursuit-amsterdam`-pakketten | translations-management, library-repo's | [2](principes.md#p-green) [4](principes.md#p-gate) [7](principes.md#p-scripts) |
 | 20 | Codegen uit een externe bron, zoals een API-client uit de Swagger/OpenAPI-spec van een andere service: CD haalt de bron bij de deploy opnieuw op, controleert de gegenereerde code en stopt bij een breaking change ten opzichte van de gecommitte spec | nieuw | [4](principes.md#p-gate) [5](principes.md#p-cd) [7](principes.md#p-scripts) |
+| 32 | Bestanden bij een release: een script van de repo maakt ze (zoals PDF's), en ze hangen aan de release van die versie | gp-container-tracking (de handleiding per rol als PDF) | [2](principes.md#p-green) [7](principes.md#p-scripts) |
 | Triggers |  |  |  |
 | 21 | Het GitHub-event dat CD start, bepaalt waarheen er gedeployd wordt; cd-gate rekent dat uit (tabel hieronder). Een `acceptance`-branch mag, maar hoeft niet. Bestaat hij, dan gaat een push daarop naar acceptance. | gp-map, tms-test | [3](principes.md#p-env) [4](principes.md#p-gate) |
 | Beheer en randgevallen |  |  |  |

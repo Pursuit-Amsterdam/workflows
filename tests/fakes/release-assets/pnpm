@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake pnpm for release-assets: logs the call and the VERSION it sees to
+# PNPM_LOG, and fails when FAKE_PNPM_FAIL is set, as a broken script would.
+echo "pnpm $* VERSION=${VERSION:-}" >>"$PNPM_LOG"
+[ -z "${FAKE_PNPM_FAIL:-}" ] || { echo "fake pnpm: the script failed" >&2; exit 1; }
