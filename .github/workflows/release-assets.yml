@@ -1,0 +1,115 @@
+name: "Release Assets"
+
+# When a release is published, makes files with one of the repo's package.json
+# scripts and attaches them to that release as release assets: PDFs, archives,
+# anything a person downloads with the version. The script runs at the
+# release's tag, with the tag in VERSION, so the files match what was released.
+#
+# The caller starts it on `release: published`, in a workflow of its own: a
+# failed build then never holds up a deploy, and a re-run of the job replaces
+# the files (`--clobber`). Files the run does not make are left alone.
+# A pattern in `files` that matches nothing fails the run: nothing attached is
+# never green.
+#
+# Installs with GITHUB_TOKEN: a script that needs private packages is not
+# served yet.
+#
+#   on:
+#     release:
+#       types: [published]
+#   permissions:
+#     contents: write
+#   jobs:
+#     assets:
+#       uses: Pursuit-Amsterdam/workflows/.github/workflows/release-assets.yml@v2
+#       with:
+#         script: docs:pdf
+#         files: dist/*.pdf
+
+on:
+  workflow_call:
+    inputs:
+      script:
+        description: "Name of the package.json script that makes the files, run with the release's tag in VERSION (e.g. `docs:pdf`)."
+        required: true
+        type: string
+      files:
+        description: "Space-separated paths or globs of the files to attach, relative to working-directory (e.g. `dist/*.pdf`). Each must match at least one file."
+        required: true
+        type: string
+      working-directory:
+        description: "Directory holding the package.json with the script"
+        required: false
+        type: string
+        default: "."
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      # On `release`, the checkout is the release's tag.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the Node version from the repo
+        id: node
+        run: echo "version=$(cat .nvmrc 2>/dev/null || echo 22.x)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js and pnpm
+        uses: Pursuit-Amsterdam/workflows/.github/actions/setup-node-pnpm@v2
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          node-auth-token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: ${{ inputs.working-directory }}
+
+      # Refuses a run outside a published release before the script runs:
+      # without a tag there is no release to attach to.
+      - name: Make the files
+        id: build
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.event.release.tag_name }}
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != release ] || [ -z "$TAG" ]; then
+            echo "::error::release-assets runs on a published release (on: release: types: [published]); this run is a '$EVENT' event."; exit 1
+          fi
+          [ -n "$SCRIPT" ] || { echo "::error::script is empty: nothing would make the files."; exit 1; }
+          VERSION=$TAG pnpm run "$SCRIPT"
+
+      - name: Attach the files to the release
+        id: attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          SCRIPT: ${{ inputs.script }}
+          FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          read -ra patterns <<<"$(tr -s '[:space:]' ' ' <<<"$FILES")"
+          [ "${#patterns[@]}" -gt 0 ] || { echo "::error::files is empty: nothing would be attached."; exit 1; }
+          attach=()
+          for p in "${patterns[@]}"; do
+            matched=false
+            # shellcheck disable=SC2086 # the pattern is meant to glob
+            for f in $p; do
+              [ -f "$f" ] || continue
+              attach+=("$f"); matched=true
+            done
+            [ "$matched" = true ] || { echo "::error::'$p' matches no file after 'pnpm run $SCRIPT'."; exit 1; }
+          done
+          gh release upload "$TAG" "${attach[@]}" --clobber
+          {
+            echo "Attached to release **$TAG**:"
+            printf -- '- %s\n' "${attach[@]}"
+          } >> "$GITHUB_STEP_SUMMARY"

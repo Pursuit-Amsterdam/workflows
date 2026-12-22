@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake gh for release-assets: only `gh release upload`, logged to GH_LOG with
+# every argument, so the test sees the tag, the files and --clobber.
+[ "$1 $2" = "release upload" ] || { echo "fake gh: only release upload is supported" >&2; exit 2; }
+echo "gh $*" >>"$GH_LOG"
