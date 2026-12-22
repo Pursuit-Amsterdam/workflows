@@ -106,6 +106,7 @@ Elke workflow is een `workflow_call`. Alle inputs, met hun standaardwaarde en ui
 | [cd-pages.yml](.github/workflows/cd-pages.yml) | Bouwt een statische site (standaard Storybook) en publiceert hem op GitHub Pages. |
 | [cd-packages.yml](.github/workflows/cd-packages.yml) | Publiceert de npm-pakketten van een repo naar GitHub Packages bij een release. |
 | [release-draft.yml](.github/workflows/release-draft.yml) | Zet na een merge in een pakketrepo een concept-release klaar met de versie uit `package.json`. |
+| [release-assets.yml](.github/workflows/release-assets.yml) | Maakt bij een gepubliceerde release bestanden met een script uit `package.json`, zoals PDF's, en hangt ze aan de release. |
 
 [self-ci.yml](.github/workflows/self-ci.yml) is de CI van deze repo zelf.
 

@@ -1106,6 +1106,33 @@ Wat v2 mist, en wat de repo zelf moet doen, lokaal nagelopen op een clone:
   - 11 repo's met alerts hebben geen `dependabot.yml` (de config-pakketten, web-essentials-js en -cli, translations-management-js, text-extract, gp-container-tracking-webapp, pursuit-website-2025, integrators-website-2025, workflows-example): daar komen geen update-PR's.
   - De audit vroeg ook een GitHub Packages-registry in intersekse en developer-onboarding, die geen private pakketten hebben. Hij kijkt nu naar de `package.json` van elke npm-update (`usesPrivatePackages`).
 
+### Task 34: `release-assets.yml`
+
+**Aanleiding (21 december 2026):** gp-container-tracking-webapp bouwt bij elke release de handleiding als PDF per rol en hangt die aan de release, met een eigen workflow (`guides-pdf.yml`). Alleen het script en de bestanden horen bij dat project. Elke repo die bij een release iets te downloaden heeft, kan hetzelfde gebruiken.
+
+**Bestanden:**
+
+- `.github/workflows/release-assets.yml` (`workflow_call`). De aanroeper start hem op `release: published`, in een eigen workflow, met `contents: write`.
+  - Inputs: `script` (het `package.json`-script dat de bestanden maakt), `files` (paden of globs) en `working-directory`.
+  - Checkout van de tag, Node uit `.nvmrc`, het script met de tag in `VERSION` (zoals `notes-command` van release-draft), dan `gh release upload --clobber`.
+- `tests/release-assets.test.ts` en `tests/fakes/release-assets/` (nep-`pnpm` en nep-`gh`).
+- Docs: README, `CLAUDE.md`, use case 32, voortgang.
+
+**Keuzes:**
+
+- Een eigen workflow, geen stap in een `cd-*`: een mislukte build houdt een deploy nooit tegen.
+- Een patroon zonder bestand laat de run falen, voordat er iets geüpload is ([principe 2](principes.md#p-green)).
+- Buiten een gepubliceerde release weigert hij, voordat het script draait: zonder tag is er geen release om aan te hangen.
+- Opnieuw draaien vervangt bestanden met dezelfde naam (`--clobber`); andere bijlagen blijven staan.
+- Geen `use-custom-token`: de eerste afnemer heeft geen private pakketten nodig. Komt er een, dan draait de job net als `ci.yml` in `integration`, waar `CUSTOM_GITHUB_TOKEN` staat.
+
+**Stappen:**
+
+- [x] Stap 1: de workflow en zijn tests (11): geen release of geen script → geweigerd; het script met de tag in `VERSION`; alle bestanden van de patronen naar de tag met `--clobber`; een patroon zonder bestand, een map of een lege `files` → geweigerd, niets geüpload. `pnpm check` groen.
+- [x] Stap 2: docs; PR naar `v2` (#180).
+- [ ] Stap 3: gp-container-tracking-webapp: `guides-pdf.yml` roept `release-assets.yml@v2` aan (`script: docs:pdf`, `files: dist/handleiding-*.pdf`), na de merge van stap 2.
+- [ ] Stap 4: de eerste echte run, bij de volgende release van gp-container-tracking-webapp: de drie PDF's hangen aan de release.
+
 ## "v2 is klaar"
 
 De afspraak geldt als dit allemaal waar is:
