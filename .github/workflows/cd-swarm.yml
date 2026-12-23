@@ -90,7 +90,7 @@ on:
         type: string
         default: "DATABASE_URL"
       converge-timeout:
-        description: "Seconds to wait until every service runs"
+        description: "Seconds to wait until every service runs and has finished its update; a service that Swarm rolls back or pauses fails the deploy at once"
         required: false
         type: string
         default: "180"
