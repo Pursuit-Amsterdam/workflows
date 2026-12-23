@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Fake docker for the Deploy stack step: logs its arguments to DOCKER_LOG.
+# FAKE_STATUS plays the services' update statuses: frames separated by `;`,
+# each a list of "name|state|started|message" lines separated by `,`. Every
+# `stack services -q` moves to the next frame (the step asks once before the
+# deploy, then once per round) and prints its names; `service inspect` prints
+# the lines of the current frame. Past the end, the last frame repeats.
+# FAKE_REPLICAS is "<running>/<desired>" for every service (default 1/1).
+printf '%s\n' "$*" >>"$DOCKER_LOG"
+IFS=';' read -ra frames <<<"${FAKE_STATUS:-}"
+count_file="$DOCKER_LOG.frame"
+n=$(cat "$count_file" 2>/dev/null || echo 0)
+frame() {
+  local i=$((n <= ${#frames[@]} ? n - 1 : ${#frames[@]} - 1))
+  ((i >= 0)) && [ -n "${frames[$i]:-}" ] && tr ',' '\n' <<<"${frames[$i]}"
+  return 0
+}
+case "$1 $2" in
+  "stack deploy") ;;
+  "stack services")
+    if [ "$3" = -q ]; then
+      n=$((n + 1))
+      echo "$n" >"$count_file"
+      frame | cut -d'|' -f1
+    elif [ "$4" = --format ]; then
+      frame | while read -r _; do echo "${FAKE_REPLICAS:-1/1}"; done
+    else
+      echo "ID NAME MODE REPLICAS IMAGE"
+    fi
+    ;;
+  "service inspect") frame ;;
+  "service ps") echo "ID NAME IMAGE NODE DESIRED STATE CURRENT STATE ERROR (${3})" ;;
+  "stack ps") echo "ID NAME IMAGE NODE DESIRED STATE CURRENT STATE ERROR" ;;
+  *) echo "fake docker: unexpected command: $*" >&2; exit 2 ;;
+esac
