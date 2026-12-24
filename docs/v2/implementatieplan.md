@@ -318,6 +318,7 @@ Twee aparte PR's: beide zitten in CD, maar ze hebben verder niets met elkaar te 
   - Bijgesteld: nieuwe input `working-directory` (standaard `.`). cd-vercel (Task 14) heeft hem nodig: de `defaults.run.working-directory` van een job bereikt de stappen van een composite action niet.
   - CLI vast op `vercel@62.5.0` (6 oktober 2026, de nieuwste van minstens twee weken oud).
   - Bijgesteld (30 november 2026): `vercel@63.0.1`. npm markeert 62.4.0 t/m 63.0.0 als deprecated (bug in `vc upgrade`, die de action niet draait); 63.0.1 is de eerste versie zonder die melding.
+  - Bijgesteld (24 december 2026): `vercel@68.9.0` (8 december 2026, minstens twee weken oud, niet deprecated), omdat 63.0.1 Node 26 weigert (`BUILD_UTILS_NODE_VERSION_INVALID`). Node 26 kan sinds 65.1.0. Sinds 65.8.0 kiest de CLI 26 ook bij een open range in `engines`: `>=24.22.1` gaat van 24 naar 26. `^24`, `24.x`, `>=24 <25` en een app zonder `engines` (de projectinstelling) veranderen niet. Nagegaan met `vercel build` op een kleine app, beide versies naast elkaar.
 - [x] Stap 3 (bijgesteld 20 oktober 2026): alleen `staging` (preview) en `production` (`--prod`); elke andere `environment`, ook `acceptance` of een typfout, faalt in de eerste stap. Eerst "alles behalve production wordt preview", maar besloten is alleen develop → preview. Test: 3 nieuwe gevallen rood, daarna alles groen.
 - [x] Stap 2: commit `feat(actions): preview deploys, pinned CLI and url output in deploy-vercel`; PR naar `v2` (#48), gemerged op groene `pipeline`.
 
