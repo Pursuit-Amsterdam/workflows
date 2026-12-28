@@ -1313,7 +1313,7 @@ Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebbe
 - [x] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
 - [x] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails. Uitkomst: alle drie goed in de eerste ronde, dus niets bijgesteld.
 - [x] Stap 4b: na de review van PR B zijn de state-check, de mergevolgorde, de losse actions en het opzetten naast eigen CI aangepast. Twee extra proeven daarop: een repo met eigen CI zonder aanroep, en een gewone v1-repo zonder `develop`. Allebei goed. De tweede vond dat `consumer:setup --apply` bij een v1-repo het enige `CUSTOM_GITHUB_TOKEN` verwijderde; opgelost in dezelfde PR.
-- [ ] Stap 5: PR B (#184, gemerged op 28 december 2026). Nu koppelt Bas de skill volgens de README; `/pursuit-workflows` verschijnt in een ander project.
+- [x] Stap 5: PR B (#184, gemerged op 28 december 2026). De skill is bij Bas gekoppeld volgens de README; `/pursuit-workflows` verschijnt in een andere map.
 
 ### Task 39: `consumer:migrate` weg
 
@@ -1321,7 +1321,7 @@ Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebbe
 - [x] Stap 2: verwijder `scripts/migrate-consumer.ts`, `scripts/lib/migrate.ts`, `scripts/lib/migrate.test.ts` en `consumer:migrate` uit `package.json`.
 - [x] Stap 3: verwijder wat daarna geen gebruiker meer heeft: `npmrcForDependabot`, `npmrcWithRegistries` en `withPlainGithubUrl` met hun tests en constanten (`HEADER`, `SCOPE`, `AUTH_NOTE`) in `lib/dependabot.ts`; `isStarLine` en `SENIOR_TEAM` in `lib/protection.ts`.
 - [x] Stap 4: de v1-melding in de audit wordt `on v1 (<files>): migrate with the skill /pursuit-workflows`. Pas ook het commentaar in `setup-consumer.ts` aan, README (beide tabellen), `CLAUDE.md`, [migratievoorbeelden](naslag/migratievoorbeelden.md) en [uitrol in detail](naslag/uitrol-in-detail.md).
-- [ ] Stap 4b: het [automations-voorstel](voorstel-automations.md) noemt het script op `v2` niet. #179 voegt twee verwijzingen toe: pas ze daar aan, of na de merge van #179.
+- [x] Stap 4b: het [automations-voorstel](voorstel-automations.md) noemde het script op `v2` niet. #179 voegde twee verwijzingen toe; die noemen nu de skill.
 - [x] Stap 5: `git grep -nE "consumer:migrate|migrate-consumer|lib/migrate" -- ':!docs/v2/implementatieplan.md' ':!docs/v2/voortgang.md' ':!docs/v2/voorstel-ci-cd-skill.md'` → niets. `pnpm check` groen. Een audit van één v1-repo toont de nieuwe melding.
 - [x] Stap 6: regel in het logboek van [voortgang](voortgang.md); commit `chore!: drop consumer:migrate, the workflows skill does it`; PR C (#185).
 

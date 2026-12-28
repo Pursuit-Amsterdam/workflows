@@ -157,7 +157,7 @@ Waarom:
 - **In v2 is de reden voor syncen weg.** De workflows zijn dunne aanroepen van `@v2`, dus een fix in v2 bereikt elke instantie zonder sync. Wat in het bestand overblijft, is configuratie van de instantie.
 - **De drift-check wordt weer zinvol.** Zonder de workflows meet hij alleen template-code. Nu is elke workflow-fix drift, en kijkt niemand meer naar rood.
 - **Een fix wacht niet op een release van de blueprint.** De 401 in integrators en gp-groot los je op in de repo zelf.
-- **Het past bij v2.** `consumer:audit`, `consumer:setup` en `consumer:migrate` gaan ervan uit dat een repo zijn eigen workflows bezit. De audit bewaakt de standaard, zoals bij elke andere afnemer; dat hoeft de sync niet te doen.
+- **Het past bij v2.** `consumer:audit` en `consumer:setup` gaan ervan uit dat een repo zijn eigen workflows bezit. De skill `/pursuit-workflows` leest het `MANIFEST`: valt `.github/**` niet meer onder `SYNC`, dan wijzigt hij de workflows in de instantie zelf. De audit bewaakt de standaard, zoals bij elke andere afnemer; dat hoeft de sync niet te doen.
 
 De MANIFEST van de blueprint, in plaats van `sync .github/**`:
 
@@ -241,7 +241,7 @@ De volgorde volgt uit de afhankelijkheden: eerst het token, dan v2, dan de bluep
 4. **bnext:**
    - klaar: sync naar `v0.8.3`; rulesets op `develop`, `main` en de tags (15 december 2026)
    - sync naar de nieuwe tag
-   - v2 in de eigen `.github/`: `consumer:migrate` voor check-pr, Dependabot en `.nvmrc`; `ci.yml` en `cd.yml` van de blueprint als startpunt; Dependabot met `target-branch: develop`
+   - v2 in de eigen `.github/`: `/pursuit-workflows` zet de repo over; `ci.yml` en `cd.yml` van de blueprint als startpunt; Dependabot met `target-branch: develop`
    - `consumer:setup --apply`; secrets en variabelen naar de environments
    - eerste release door een senior
 5. **schotpoort:** eerst de drift opruimen (`icon.svg`, `template-drift.yml`), dan dezelfde stappen als bnext. De Postgres-instellingen van `backend-ci.yml` gaan naar `ci.yml`.
