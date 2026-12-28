@@ -14,15 +14,16 @@
 // Needs the local `gh` login, or GH_TOKEN.
 import { loadConsumer } from './lib/consumer.ts';
 import { ORG, get, orgRepos } from './lib/github.ts';
-import { ownFiles, ownJobs, producesCheck } from './lib/inventory.ts';
+import { ownFiles, ownJobs, producesCheck, runsOnPr } from './lib/inventory.ts';
 import { limiter } from './lib/pool.ts';
 
 interface Rule {
     type: string;
     parameters?: { required_status_checks?: { context: string }[] };
 }
-interface Classic {
-    required_status_checks?: { contexts?: string[] };
+/** A branch with a summary of its classic protection, which the protection route shows to admins only. */
+interface Branch {
+    protection?: { required_status_checks?: { contexts?: string[] } };
 }
 interface Result {
     /** Whether the repo calls these workflows; null when it cannot be read. */
@@ -30,13 +31,13 @@ interface Result {
     lines: { kind: 'job' | 'file' | 'note'; what: string }[];
 }
 
-/** The required checks on a branch, from rulesets and classic protection; null when neither can be read. */
+/** The required checks on a branch, from rulesets and classic protection; null when they cannot be read. */
 async function requiredOn(repo: string, branch: string): Promise<string[] | null> {
     const p = { owner: ORG, repo, branch };
     const rules = await get<Rule[]>('/repos/{owner}/{repo}/rules/branches/{branch}', p);
-    const classic = await get<Classic>('/repos/{owner}/{repo}/branches/{branch}/protection', p);
-    if (rules === null && classic === null) return null;
-    return [...(rules ?? []).flatMap(r => (r.parameters?.required_status_checks ?? []).map(c => c.context)), ...(classic?.required_status_checks?.contexts ?? [])];
+    const classic = await get<Branch>('/repos/{owner}/{repo}/branches/{branch}', p);
+    if (rules === null || classic === null) return null;
+    return [...rules.flatMap(r => (r.parameters?.required_status_checks ?? []).map(c => c.context)), ...(classic.protection?.required_status_checks?.contexts ?? [])];
 }
 
 async function inventory(repo: string): Promise<Result> {
@@ -52,8 +53,7 @@ async function inventory(repo: string): Promise<Result> {
 
     const lines: Result['lines'] = c.unreadable.map(u => ({ kind: 'note', what: `${u.file}: ${u.reason}` }));
     for (const j of ownJobs(c.workflows)) {
-        const onPr = j.triggers.some(t => t === 'pull_request' || t === 'pull_request_target');
-        const check = !onPr ? '-' : required === null ? 'unknown' : required.some(r => producesCheck(j, r)) ? 'required' : 'not required';
+        const check = !runsOnPr(j) ? '-' : required === null ? 'unknown' : required.some(r => producesCheck(j, r)) ? 'required' : 'not required';
         lines.push({ kind: 'job', what: `${j.file} › ${j.id}  on ${j.triggers.join(', ')}  ${check}  ${j.calls ? `calls ${j.calls}` : j.steps.join(' | ')}` });
     }
     if (tree === null) lines.push({ kind: 'note', what: `cannot read the files on ${branch}` });
@@ -62,10 +62,15 @@ async function inventory(repo: string): Promise<Result> {
     return { calls: true, lines };
 }
 
+/** One repo that GitHub refuses must not end a round over all of them. */
+function unreadable(err: unknown): Result {
+    return { calls: null, lines: [{ kind: 'note', what: `cannot read repo: ${err instanceof Error ? err.message.trim().split('\n').at(-1) : String(err)}` }] };
+}
+
 const args = process.argv.slice(2).filter(a => a !== '--');
 const repos = args.length > 0 ? args : (await orgRepos()).filter(r => r !== 'workflows');
 const run = limiter(8);
-const results = await Promise.all(repos.map(repo => run(async () => ({ repo, ...(await inventory(repo)) }))));
+const results = await Promise.all(repos.map(repo => run(async () => ({ repo, ...(await inventory(repo).catch(unreadable)) }))));
 
 for (const { repo, calls, lines } of results) {
     if (calls === false && args.length > 0) lines.push({ kind: 'note', what: `calls nothing from ${ORG}/workflows` });

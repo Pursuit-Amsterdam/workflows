@@ -8,10 +8,15 @@ import { test } from 'node:test';
 const root = join(import.meta.dirname, '..');
 const W = 'Pursuit-Amsterdam/workflows/.github/workflows';
 const REPO = '/repos/Pursuit-Amsterdam/app';
+const MERGE = 'refs/pull/7/merge';
 
 const checkPr = `on: pull_request\njobs:\n    run-check-pr:\n        uses: ${W}/check-pr.yml@v2\n`;
 const ci = (job: string, own = ''): string => `name: Continuous Integration\non: [push, pull_request]\njobs:\n    ${job}:\n        uses: ${W}/ci.yml@v2\n${own}`;
-const INFRA = '    infra:\n        runs-on: ubuntu-latest\n        steps:\n            - run: terraform validate\n';
+const own = (id: string): string => `    ${id}:\n        runs-on: ubuntu-latest\n        steps:\n            - run: terraform validate\n`;
+const BROKEN = 'jobs: [';
+
+type Files = Record<string, string | null>;
+const v2 = (extra = ''): Files => ({ 'ci.yml': ci('run-ci', extra), 'check-pr.yml': checkPr });
 
 const checks = (id: number, branch: string, contexts: string[]) => ({
     id,
@@ -29,44 +34,66 @@ const checks = (id: number, branch: string, contexts: string[]) => ({
 });
 
 interface Setup {
-    /** Workflow files by ref. */
-    files: Record<string, Record<string, string>>;
-    /** Required checks now, by branch. */
+    /** Workflow files by ref; a repo has develop when it is in here. */
+    files: Record<string, Files>;
+    /** Checks the rulesets require now, by branch. */
+    required?: Record<string, string[]>;
+    /** Checks the classic branch protection requires now, by branch. */
+    classic?: Record<string, string[]>;
+    pr?: Record<string, unknown>;
+    /** A ruleset is in the list, but its detail cannot be read. */
+    hiddenRulesets?: boolean;
+}
+interface Outcome {
+    status: number | null;
+    out: string;
+    /** What the rulesets require after the run: what was sent, else what was there. */
     required: Record<string, string[]>;
-    pr?: unknown;
+    /** The branches whose ruleset wants a PR to be up to date with its base. */
+    strict: string[];
+    /** The branches whose classic protection was removed. */
+    unprotected: string[];
+    writes: string[];
 }
 
-function run(args: string[], s: Setup): { status: number | null; out: string; required: Record<string, string[]>; writes: string[] } {
-    const rulesets = Object.entries(s.required).map(([branch, contexts], i) => checks(i + 1, branch, contexts));
+function run(args: string[], s: Setup): Outcome {
+    const now = s.required ?? {};
+    const rulesets = Object.entries(now).map(([branch, contexts], i) => checks(i + 1, branch, contexts));
     const rest: Record<string, unknown> = {
         [REPO]: { default_branch: 'main' },
-        [`${REPO}/branches/develop`]: {},
+        ...(s.files.develop ? { [`${REPO}/branches/develop`]: {} } : {}),
         [`${REPO}/rulesets`]: rulesets.map(({ id, name, target }) => ({ id, name, target })),
-        ...Object.fromEntries(rulesets.map(r => [`${REPO}/rulesets/${r.id}`, r])),
-        ...(s.pr ? { [`${REPO}/pulls/7`]: s.pr } : {}),
+        ...(s.hiddenRulesets ? {} : Object.fromEntries(rulesets.map(r => [`${REPO}/rulesets/${r.id}`, r]))),
+        ...Object.fromEntries(
+            Object.entries(s.classic ?? {}).map(([branch, contexts]) => [`${REPO}/branches/${branch}/protection`, { required_status_checks: { checks: contexts.map(context => ({ context })) } }]),
+        ),
+        ...(s.pr ? { [`${REPO}/pulls/7`]: { state: 'open', mergeable: true, head: { ref: 'feature/v2', repo: { full_name: 'Pursuit-Amsterdam/app' } }, base: { ref: 'develop' }, ...s.pr } } : {}),
     };
     const workflows = Object.fromEntries(Object.entries(s.files).map(([ref, files]) => [`app@${ref}`, files]));
     const r = spawnSync(process.execPath, ['--import', join(root, 'tests/github-fake.ts'), join(root, 'scripts/setup-consumer.ts'), ...args], {
         encoding: 'utf8',
         env: { ...process.env, GH_TOKEN: 'fake', FAKE_GITHUB: JSON.stringify({ rest, workflows }) },
     });
-    const writes = r.stdout.split('\n').filter(l => l.startsWith('WRITE '));
-    // What the branches require after the run: what was sent, else what was there.
-    const required = { ...s.required };
-    for (const w of writes) {
-        const m = /^WRITE PUT \S+\/rulesets\/(\d+) (.*)$/.exec(w);
-        if (!m) continue;
-        const branch = Object.keys(s.required)[Number(m[1]) - 1]!;
-        const body = JSON.parse(m[2]!) as { rules: { parameters: { required_status_checks: { context: string }[] } }[] };
-        required[branch] = body.rules.flatMap(x => x.parameters.required_status_checks.map(c => c.context));
+    const o: Outcome = { status: r.status, out: r.stdout + r.stderr, required: { ...now }, strict: [], unprotected: [], writes: r.stdout.split('\n').filter(l => l.startsWith('WRITE ')) };
+    for (const w of o.writes) {
+        const [, method, path, body] = /^WRITE (\S+) (\S+) (.*)$/.exec(w)!;
+        const classic = /\/branches\/([^/]+)\/protection$/.exec(path!)?.[1];
+        if (method === 'DELETE' && classic) o.unprotected.push(classic);
+        if (!path!.includes('/rulesets')) continue;
+        const sent = JSON.parse(body!) as { name: string; rules: { type: string; parameters: { strict_required_status_checks_policy: boolean; required_status_checks: { context: string }[] } }[] };
+        const branch = /^protect (\S+) \(checks/.exec(sent.name)?.[1];
+        const rule = sent.rules.find(x => x.type === 'required_status_checks');
+        if (!branch || !rule) continue;
+        o.required[branch] = rule.parameters.required_status_checks.map(c => c.context);
+        if (rule.parameters.strict_required_status_checks_policy) o.strict.push(branch);
     }
-    return { status: r.status, out: r.stdout + r.stderr, required, writes };
+    return o;
 }
 
 const NOW = ['run-check-pr / pipeline', 'run-ci / pipeline'];
 
 test('an own check that is required stays required', () => {
-    const files = { 'ci.yml': ci('run-ci', INFRA), 'check-pr.yml': checkPr };
+    const files = v2(own('infra'));
     const r = run(['app', '--apply'], { files: { main: files, develop: files }, required: { main: ['infra', ...NOW], develop: ['infra', ...NOW] } });
     assert.equal(r.status, 0, r.out);
     assert.deepEqual(r.required, { main: ['infra', ...NOW], develop: ['infra', ...NOW] });
@@ -74,35 +101,99 @@ test('an own check that is required stays required', () => {
 });
 
 test('an own check stays when another check in the ruleset changes', () => {
-    const files = { 'ci.yml': ci('run-ci', INFRA), 'check-pr.yml': checkPr };
+    const files = v2(own('infra'));
     const r = run(['app', '--apply'], { files: { main: files, develop: files }, required: { main: ['infra', 'web-ci / pipeline'], develop: ['infra', ...NOW] } });
     assert.deepEqual(r.required.main, ['infra', ...NOW]);
-    assert.match(r.out, /note +main: check 'web-ci \/ pipeline' is no longer required: no job produces it/);
+    assert.match(r.out, /note +main: check 'web-ci \/ pipeline' is no longer required: no job found that produces it/);
 });
 
+test('an own check moves from the classic protection to the ruleset before the classic one goes', () => {
+    const r = run(['app', '--apply'], { files: { main: v2(own('infra')) }, classic: { main: ['infra', 'run-ci / pipeline'] } });
+    assert.deepEqual(r.required, { main: ['infra', ...NOW] });
+    assert.deepEqual(r.strict, ['main'], 'up to date only on the default branch of a repo without develop');
+    assert.deepEqual(r.unprotected, ['main']);
+    const at = (part: string): number => r.writes.findIndex(w => w.includes(part));
+    assert.ok(at('POST') < at('DELETE'), 'the ruleset stands before the classic protection goes');
+});
+
+test('the classic protection stays on a branch whose workflows call nothing', () => {
+    const r = run(['app', '--apply'], { files: { main: v2(), develop: { 'ci.yml': `on: pull_request\njobs:\n${own('build')}` } }, classic: { develop: ['build'] } });
+    assert.deepEqual(Object.keys(r.required), ['main']);
+    assert.deepEqual(r.unprotected, []);
+    assert.deepEqual(r.strict, []);
+});
+
+for (const [what, text] of [['is not valid YAML', BROKEN], ['GitHub cuts off', null]] as const) {
+    test(`a workflow file that ${what}: the checks of that branch stay as they are`, () => {
+        const setup: Setup = {
+            files: { main: v2(), develop: { ...v2(), 'infra.yml': text } },
+            required: { main: NOW, develop: ['infra', ...NOW] },
+            classic: { develop: ['infra'] },
+        };
+        const r = run(['app', '--apply'], setup);
+        assert.equal(r.status, 0, r.out);
+        assert.deepEqual(r.required, setup.required);
+        assert.deepEqual(r.unprotected, []);
+        assert.match(r.out, /todo +develop: cannot read infra\.yml/);
+    });
+}
+
+test('a ruleset that cannot be read stops the run before any change', () => {
+    const r = run(['app', '--apply'], { files: { main: v2(own('infra')) }, required: { main: ['infra', ...NOW] }, hiddenRulesets: true });
+    assert.equal(r.status, 2);
+    assert.deepEqual(r.writes, []);
+    assert.match(r.out, /cannot read ruleset 'protect main \(checks, no bypass\)'/);
+});
+
+// --- --checks-from ------------------------------------------------------------
+
+const OLD: Files = { 'ci.yml': ci('web-ci'), 'check-pr.yml': checkPr };
+const BEFORE = ['run-check-pr / pipeline', 'web-ci / pipeline'];
+const rename: Setup = { files: { main: OLD, develop: OLD, [MERGE]: v2() }, required: { main: BEFORE, develop: BEFORE }, pr: {} };
+
 test('--checks-from: only the base branch of the PR gets the new names', () => {
-    const old = { 'ci.yml': ci('web-ci'), 'check-pr.yml': checkPr };
-    const before = ['run-check-pr / pipeline', 'web-ci / pipeline'];
-    const setup: Setup = {
-        files: { main: old, develop: old, 'feature/v2': { 'ci.yml': ci('run-ci'), 'check-pr.yml': checkPr } },
-        required: { main: before, develop: before },
-        pr: { state: 'open', head: { ref: 'feature/v2', repo: { full_name: 'Pursuit-Amsterdam/app' } }, base: { ref: 'develop' } },
-    };
-    const r = run(['app', '--checks-from', '7', '--apply'], setup);
+    const r = run(['app', '--checks-from', '7', '--apply'], rename);
     assert.equal(r.status, 0, r.out);
-    assert.deepEqual(r.required, { main: before, develop: NOW });
+    assert.deepEqual(r.required, { main: BEFORE, develop: NOW });
     assert.equal(r.writes.some(w => !w.includes('/rulesets')), false, 'only rulesets are touched');
     assert.match(r.out, /merge #7 right after this: other open PRs to develop/);
 
-    const dry = run(['app', '--checks-from', '7'], setup);
+    const dry = run(['app', '--checks-from', '7'], rename);
     assert.deepEqual(dry.writes, []);
     assert.match(dry.out, /dry run/);
 });
 
-test('--checks-from: a closed PR changes nothing', () => {
-    const files = { 'ci.yml': ci('run-ci'), 'check-pr.yml': checkPr };
-    const pr = { state: 'closed', head: { ref: 'feature/v2', repo: { full_name: 'Pursuit-Amsterdam/app' } }, base: { ref: 'develop' } };
-    const r = run(['app', '--checks-from', '7', '--apply'], { files: { main: files, develop: files, 'feature/v2': files }, required: { main: [], develop: [] }, pr });
-    assert.equal(r.status, 2);
-    assert.deepEqual(r.writes, []);
+test('--checks-from: a job that is only on the base branch counts, GitHub runs the merge of the two', () => {
+    const r = run(['app', '--checks-from', '7', '--apply'], {
+        files: { main: OLD, develop: { ...OLD, 'infra.yml': `on: pull_request\njobs:\n${own('infra')}` }, 'feature/v2': v2(), [MERGE]: { ...v2(), 'infra.yml': `on: pull_request\njobs:\n${own('infra')}` } },
+        required: { develop: ['infra', ...BEFORE] },
+        pr: {},
+    });
+    assert.deepEqual(r.required.develop, ['infra', ...NOW]);
+});
+
+test('--checks-from: a renamed own check is for a person, with the jobs that may have taken over', () => {
+    const r = run(['app', '--checks-from', '7', '--apply'], {
+        files: { main: OLD, develop: v2(own('infra')), [MERGE]: v2(own('terraform')) },
+        required: { develop: ['infra', ...NOW] },
+        pr: {},
+    });
+    assert.deepEqual(r.required.develop, NOW);
+    assert.match(r.out, /todo +develop: check 'infra' is no longer required: .*terraform/);
+});
+
+test('--checks-from: a PR it cannot use changes nothing', () => {
+    const cases: [string, Setup][] = [
+        ['closed', { ...rename, pr: { state: 'closed' } }],
+        ['conflicts', { ...rename, pr: { mergeable: false } }],
+        ['cannot read ci.yml', { ...rename, files: { ...rename.files, [MERGE]: { ...v2(), 'ci.yml': BROKEN } } }],
+        ['no check-pr or CI caller', { ...rename, files: { ...rename.files, [MERGE]: { 'own.yml': `on: pull_request\njobs:\n${own('build')}` } } }],
+    ];
+    for (const [what, setup] of cases) {
+        const r = run(['app', '--checks-from', '7', '--apply'], setup);
+        assert.equal(r.status, 2, `${what}: ${r.out}`);
+        assert.deepEqual(r.writes, [], what);
+        assert.match(r.out, new RegExp(what));
+        assert.doesNotMatch(r.out, /right after this/);
+    }
 });

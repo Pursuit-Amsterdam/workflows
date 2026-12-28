@@ -23,7 +23,7 @@ test('setupArgs: a wrong call says what is wrong', () => {
     assert.match(String(setupArgs(['a', '--aply'])), /unknown option --aply/);
 });
 
-const pr = (o: Partial<PullRequest>): PullRequest => ({ state: 'open', head: { ref: 'feature/x', repo: { full_name: 'Pursuit-Amsterdam/a' } }, base: { ref: 'develop' }, ...o });
+const pr = (o: Partial<PullRequest>): PullRequest => ({ state: 'open', head: { ref: 'feature/x', repo: { full_name: 'Pursuit-Amsterdam/a' } }, base: { ref: 'develop' }, mergeable: true, ...o });
 
 test('pullRequestProblem: an open PR from the repo itself to a protected branch is fine', () => {
     for (const ref of ['main', 'develop', 'acceptance']) assert.equal(pullRequestProblem('Pursuit-Amsterdam/a', 12, pr({ base: { ref } }), 'main'), null);
@@ -36,4 +36,9 @@ test('pullRequestProblem: not found, closed, from a fork, or stacked on a featur
     assert.match(problem(pr({ head: { ref: 'x', repo: { full_name: 'someone/a' } } })), /fork/);
     assert.match(problem(pr({ head: { ref: 'x', repo: null } })), /fork/);
     assert.match(problem(pr({ base: { ref: 'feature/y' } })), /goes to feature\/y, which has no rulesets/);
+});
+
+test('pullRequestProblem: without a merge of the PR and its base there are no check names', () => {
+    assert.match(String(pullRequestProblem('Pursuit-Amsterdam/a', 12, pr({ mergeable: false }), 'main')), /#12 has conflicts with develop/);
+    assert.match(String(pullRequestProblem('Pursuit-Amsterdam/a', 12, pr({ mergeable: null }), 'main')), /again in a few seconds/);
 });

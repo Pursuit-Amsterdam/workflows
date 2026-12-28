@@ -2,12 +2,12 @@
 // checks those jobs produce. Run: node --test scripts/lib/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ownFiles, ownJobs, producesCheck, requiredChecks, type OwnJob } from './inventory.ts';
+import { optionalJobs, ownFiles, ownJobs, producesCheck, requiredChecks, type OwnJob } from './inventory.ts';
 import { parseWorkflow } from './workflow.ts';
 
 const W = 'Pursuit-Amsterdam/workflows/.github/workflows';
 
-const job = (o: Partial<OwnJob>): OwnJob => ({ file: 'ci.yml', id: 'x', name: 'x', matrix: false, calls: null, triggers: [], steps: [], ...o });
+const job = (o: Partial<OwnJob>): OwnJob => ({ file: 'ci.yml', id: 'x', name: 'x', matrix: false, calls: null, triggers: ['pull_request'], steps: [], ...o });
 
 test('ownJobs: a job with steps is own, a call to this repo is not', () => {
     const ci = parseWorkflow(
@@ -73,7 +73,8 @@ test('producesCheck: an expression in the name stands for any text', () => {
 });
 
 test('producesCheck: a name that is only an expression matches nothing, or it would keep every old check required', () => {
-    assert.equal(producesCheck(job({ name: '${{ matrix.name }}', matrix: true }), 'web-ci / pipeline'), false);
+    for (const name of ['${{ matrix.name }}', '${{ matrix.os }}-${{ matrix.node }}', '${{ matrix.app }} / ${{ matrix.task }}'])
+        assert.equal(producesCheck(job({ name, matrix: true }), 'web-ci / pipeline'), false, name);
 });
 
 test('producesCheck: a called workflow adds the name of its own job', () => {
@@ -110,6 +111,18 @@ test('requiredChecks: an own check that is required stays, a name no job produce
         kept: ['infra'],
         dropped: ['web-ci / pipeline'],
     });
+});
+
+test('requiredChecks: a job that never runs for a PR does not keep a check of that name', () => {
+    const kept = (triggers: string[]) => requiredChecks(PRODUCED, ['build'], [job({ name: 'build', triggers })]).kept;
+    assert.deepEqual(kept(['workflow_run', 'release', 'workflow_dispatch']), []);
+    assert.deepEqual(kept(['workflow_call']), []);
+    assert.deepEqual(kept(['push']), ['build'], 'a push run reports on the head commit of the PR too');
+});
+
+test('optionalJobs: the own jobs that run for a PR and are not required', () => {
+    const own = [job({ name: 'infra' }), job({ name: 'compat', matrix: true }), job({ name: 'deploy', triggers: ['release'] }), job({ name: 'lint' })];
+    assert.deepEqual(optionalJobs(own, ['compat (5.9)', ...PRODUCED]), ['infra', 'lint']);
 });
 
 test('requiredChecks: an own job nobody made required is not added', () => {

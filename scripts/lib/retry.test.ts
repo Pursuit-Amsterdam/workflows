@@ -13,6 +13,12 @@ test('transient: 5xx and network errors, not 4xx', () => {
     assert.equal(transient(new Error('fetch failed')), true, 'no status: the request never got an answer');
 });
 
+test('transient: a GraphQL error with a type is an answer, one without is a failure of GitHub', () => {
+    const graphql = (...errors: object[]) => Object.assign(new Error('Request failed'), { errors });
+    assert.equal(transient(graphql({ type: 'FORBIDDEN', message: 'Resource not accessible' })), false);
+    assert.equal(transient(graphql({ message: 'Something went wrong while executing your query' })), true);
+});
+
 test('retrying: a transient failure is tried again, and the answer comes back', async () => {
     let calls = 0;
     const r = await retrying(async () => {

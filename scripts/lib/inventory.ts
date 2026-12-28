@@ -42,18 +42,28 @@ export function ownJobs(workflows: Workflow[]): OwnJob[] {
     );
 }
 
+/** Whether the job runs for a pull request. */
+export function runsOnPr(job: OwnJob): boolean {
+    return job.triggers.some(t => t === 'pull_request' || t === 'pull_request_target');
+}
+
+/** Whether a PR can show the job as a check: a push or merge queue run reports on a commit too, a release or a workflow_run does not. */
+function reportsOnPr(job: OwnJob): boolean {
+    return runsOnPr(job) || job.triggers.some(t => t === 'push' || t === 'merge_group');
+}
+
 const EXPRESSION = /\$\{\{.*?\}\}/;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Whether GitHub can report `context` for this job: its name, with the matrix
  * values in brackets, and `<name> / <job>` when it calls a workflow. An
- * expression in the name stands for any text; a name that is nothing else says
- * nothing about the check, so it matches none.
+ * expression in the name stands for any text; a name with no letter or digit
+ * outside its expressions says nothing about the check, so it matches none.
  */
 export function producesCheck(job: OwnJob, context: string): boolean {
     const text = job.name.split(EXPRESSION);
-    if (text.every(t => t.trim() === '')) return false;
+    if (!/[\p{L}\p{N}]/u.test(text.join(''))) return false;
     const pattern = `^${text.map(escape).join('.+')}${job.matrix ? '( \\(.+\\))?' : ''}${job.calls ? ' / .+' : ''}$`;
     return new RegExp(pattern).test(context);
 }
@@ -75,10 +85,15 @@ export function ownFiles(paths: string[]): string[] {
 /**
  * The checks to require on a branch: what the calls to this repo produce, and
  * every own check that is required already (`kept`). `dropped` is required now
- * but no job produces it any more, so it would block every PR.
+ * but no job shows it on a PR any more, so it would block every PR.
  */
 export function requiredChecks(produced: string[], existing: string[], own: OwnJob[]): { required: string[]; kept: string[]; dropped: string[] } {
     const others = [...new Set(existing)].filter(x => !produced.includes(x)).sort();
-    const kept = others.filter(x => own.some(j => producesCheck(j, x)));
+    const kept = others.filter(x => own.some(j => reportsOnPr(j) && producesCheck(j, x)));
     return { required: [...produced, ...kept].sort(), kept, dropped: others.filter(x => !kept.includes(x)) };
+}
+
+/** The own jobs that run for a PR while no check in `required` is theirs: a red one blocks nothing. */
+export function optionalJobs(own: OwnJob[], required: string[]): string[] {
+    return own.filter(j => runsOnPr(j) && !required.some(x => producesCheck(j, x))).map(j => j.name);
 }

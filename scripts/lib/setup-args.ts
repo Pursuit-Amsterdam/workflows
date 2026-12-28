@@ -33,6 +33,8 @@ export interface PullRequest {
     state: string;
     head: { ref: string; repo: { full_name: string } | null };
     base: { ref: string };
+    /** null while GitHub is still working it out. */
+    mergeable: boolean | null;
 }
 
 /** Why --checks-from cannot use this PR; null when it can. */
@@ -41,5 +43,7 @@ export function pullRequestProblem(repo: string, number: number, pr: PullRequest
     if (pr.state !== 'open') return `#${number} is ${pr.state}: after the merge, run without --checks-from`;
     if (pr.head.repo?.full_name !== repo) return `#${number} comes from a fork: its workflows do not decide what ${repo} requires`;
     if (![defaultBranch, 'develop', 'acceptance'].includes(pr.base.ref)) return `#${number} goes to ${pr.base.ref}, which has no rulesets`;
+    if (pr.mergeable === false) return `#${number} has conflicts with ${pr.base.ref}: GitHub runs no checks on it until those are solved`;
+    if (pr.mergeable === null) return `GitHub is still merging #${number} into ${pr.base.ref} to test it: run this again in a few seconds`;
     return null;
 }
