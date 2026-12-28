@@ -60,6 +60,7 @@ done
 | Een `.github/workflows/….yml@main` | **overzetten** | `$WF/skills/pursuit-workflows/references/overzetten.md` |
 | Wel een aanroep, maar geen workflow op `@main` | **doorlichten** | `$WF/skills/pursuit-workflows/references/doorlichten.md` |
 
+- Zoek de naam van de repo op in `$WF/docs/v2/voortgang.md`. Staat daar al een besluit, zoals "wordt gearchiveerd, geen migratie"? Meld dat eerst en vraag of het nog klopt.
 - Staat er bovenaan een workflow `# Stays on v1: <reason> (<yyyy-mm>)`? Vraag alleen of die reden nog klopt.
 - Is de vraag wat er *kan*, of kom je uit `kwartaalonderhoud`? Dan wijzig je niets. Bij **opzetten** en **overzetten** meld je dan alleen de stand: dat is een eigen taak.
 
