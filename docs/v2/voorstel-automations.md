@@ -28,7 +28,7 @@ automations-blueprint is geen package maar een volledige applicatie, die een ins
 | schotpoort-automations | instantie, van Tim | `v0.7.1` | sinds 4 december 2026; drift-check rood door eigen wijzigingen |
 | integrators-automations | instantie | `v0.6.2` | eigen releases in `VERSION`; deelt de git-geschiedenis met de blueprint; drift-check en web-CI rood (laatste run op `main` 19 oktober 2026) |
 | gp-groot-automations | instantie (eerst voorloper) | `v0.7.0` | `template/VERSION` staat nu op de default branch; drift-check en web-CI rood (laatste run 7 december 2026) |
-| sluyter-logistics-automations | los, geen template | geen | installeert web-essentials-py via een uv git-source |
+| sluyter-logistics-automations | los, geen instantie: één Python-app, geen `template/`, geen Turborepo, geen Swarm | geen | installeert web-essentials-py via een uv git-source; hoort hier alleen bij vanwege die private git-source |
 
 ### Wanneer de sync overschrijft
 
