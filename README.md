@@ -206,6 +206,22 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 | `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
 | `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
 
+## De skill
+
+`/pursuit-workflows` is een skill voor Claude Code. In elk project zet hij CI/CD op, zet hij een repo over van v1, of licht hij door wat van de eigen CI/CD naar v2 kan. De skill staat in [skills/pursuit-workflows](skills/pursuit-workflows/SKILL.md).
+
+1. Koppel hem één keer, vanuit een checkout van deze repo:
+
+   ```bash
+   ln -s "$PWD/skills/pursuit-workflows" ~/.claude/skills/pursuit-workflows
+   ```
+
+2. Open een project en typ `/pursuit-workflows`, of vraag gewoon "zet CI/CD op" of "wat kan er naar de gedeelde workflows?".
+
+Bijwerken hoeft niet: de skill leest zijn instructies, de inputs en de standaard bij elk gebruik vers van `v2`.
+
+Mergen, releasen en deployen doet hij niet. Instellingen op GitHub wijzigt hij pas na je akkoord op de dry run.
+
 ## Aan deze repo werken
 
 Werk aan v2 gaat via een `feature/*`-branch vanaf `v2` en een PR naar `v2`. Een merge naar `v2` draait meteen in elke repo die `@v2` gebruikt.

@@ -12,6 +12,7 @@ Consumer-facing usage (every input/output, examples) lives in `README.md` — ke
 
 - `.github/actions/<name>/action.yml` — composite actions, single responsibility each (changed-paths, setup-node-pnpm, setup-python, setup-onepassword, setup-services, setup-supabase, setup-version, run-codegen, run-translations, run-docker-build-push, run-image-smoke, deploy-vercel, deploy-swarm).
 - `.github/workflows/<name>.yml` — `workflow_call` reusable workflows that compose those actions (ci, ci-images, check-pr, cd-gate, cd-vercel, cd-swarm, cd-supabase, cd-pages, cd-packages, release-draft, release-assets). `self-ci.yml` is this repo's own CI.
+- `skills/pursuit-workflows/` — the Claude Code skill `/pursuit-workflows`, which sets up, migrates or reviews a consumer's CI/CD. People link the folder into `~/.claude/skills/`; there is no plugin or marketplace, on purpose. It copies no inputs and reads the rest of itself from a fresh clone of `v2`: paths to this repo are written `$WF/<path>`, and `tests/skill.test.ts` checks that they exist. **Changing an input, a script name or the standard setup → check `skills/pursuit-workflows/` in the same PR.**
 - The v1 workflows and actions (web-ci, backend-ci, web-cd, vm-cd, storybook-cd, …) live only on `main`; v1 consumers pin `@main`.
 
 Dependency direction: **workflows → composite actions → third-party actions**. Logic lives in the composite actions; workflows wire inputs/secrets and gate ordering (quality checks before deploy).

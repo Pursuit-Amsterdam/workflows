@@ -36,6 +36,7 @@ Wat de workflows moeten kunnen, afgeleid uit de huidige repo's. De laatste kolom
 | 22 | CI op PR's van Dependabot, met Dependabot-secrets en toegang tot private pakketten | nieuw | — |
 | 23 | Library-repo's die losse actions aanroepen (voor publiceren: cd-packages) | 6 repo's | — |
 | 24 | Alle repo's toetsen aan de standaardinrichting | nieuw | — |
+| 33 | CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat: de skill `/pursuit-workflows` ([voorstel](voorstel-ci-cd-skill.md)) | nieuwe projecten, de laatste v1-repo's, kwartaalonderhoud | [1](principes.md#vocab) |
 
 Use case 21, het event en waar het heen gaat:
 
