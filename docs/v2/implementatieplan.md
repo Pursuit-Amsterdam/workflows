@@ -1135,6 +1135,201 @@ Wat v2 mist, en wat de repo zelf moet doen, lokaal nagelopen op een clone:
 - [ ] Stap 3: gp-container-tracking-webapp: `guides-pdf.yml` roept `release-assets.yml@v2` aan (`script: docs:pdf`, `files: dist/handleiding-*.pdf`), na de merge van stap 2.
 - [ ] Stap 4: de eerste echte run, bij de volgende release van gp-container-tracking-webapp: de drie PDF's hangen aan de release.
 
+### Task 35–40: de CI/CD-skill
+
+**Spec:** [voorstel CI/CD-skill](voorstel-ci-cd-skill.md), goedgekeurd door Bas op 28 december 2026. Lees die eerst; hier staat alleen wat de spec openlaat.
+
+**Aanpak:** eerst de twee scripts waar de skill op leunt, dan de plugin, dan drie proeven, en pas daarna gaat `consumer:migrate` weg. Drie PR's naar `v2`:
+
+| PR | Taken | Waarom apart |
+| --- | --- | --- |
+| A `feature/ci-cd-skill` | 35, 36 | de skill draait de scripts van `v2`, dus die staan er eerst |
+| B `feature/ci-cd-plugin` | 37, 38 | na de merge krijgt iedereen met de plugin hem: eerst de proeven |
+| C `feature/drop-migrate` | 39 | pas als `overzetten.md` op `v2` staat |
+
+**Geldt voor elke taak:**
+
+- Deze repo is publiek: geen klantnaam bij een zwakke plek, geen host, geen kluisnaam, geen waarde. Ook niet in een PR-tekst, testdata of commit.
+- De skill is Nederlands; code, YAML-commentaar en commits zijn Engels. Geen AI-vermelding in commits en PR's.
+- Scripts: alleen types die Node wegstript, geen nieuwe dependencies. `pnpm check` groen vóór elke push.
+- `consumer:setup --apply` draait in deze taken nergens. Alleen dry runs.
+
+**Waar het mis kan gaan** (elk punt heeft een test in de taak die erbij staat):
+
+1. Het PR-nummer achter `--checks-from` wordt gelezen als reponaam (Task 36).
+2. Een jobnaam die alleen uit een expressie bestaat, past op elke oude check, en houdt die verplicht (Task 35).
+3. Een matrixjob rapporteert `compat (5.9)`, niet `compat`, en verliest zijn verplichte check (Task 35).
+4. Een app met een map `src/…/backup/` staat ten onrechte in de inventaris (Task 35).
+5. De skill noemt een script of bestand dat later is hernoemd (Task 37).
+
+### Task 35: `pnpm consumer:inventory`
+
+**Bestanden:** maak `scripts/lib/inventory.ts`, `scripts/lib/inventory.test.ts` en `scripts/inventory-consumers.ts`. Wijzig `package.json`, `README.md` (tabel Scripts) en `CLAUDE.md` (lijst met consumer-scripts).
+
+**Levert:**
+
+```ts
+export interface OwnJob {
+    file: string;
+    id: string;
+    name: string;          // `name:` of the job, else its id
+    matrix: boolean;
+    calls: string | null;  // `uses:` of a reusable workflow that is not ours
+    triggers: string[];
+    steps: string[];       // name, else uses, else the first line of run; at most 60 characters
+}
+export function ownJobs(workflows: Workflow[]): OwnJob[];
+export function producesCheck(job: OwnJob, context: string): boolean;
+export function ownFiles(paths: string[]): string[];
+```
+
+**Keuzes:**
+
+- Eigen is elke job die geen workflow van deze repo aanroept, ook een aanroep van een lokale workflow of die van een derde.
+- `producesCheck`: de naam zelf; bij een matrix ook `<naam> (…)`; bij `calls` alleen `<naam> / …`. Een `${{ … }}` in de naam staat voor willekeurige tekst. Een naam zonder vaste tekst past op niets.
+- `ownFiles`: `.github/actions/<naam>`, de mappen `infra/`, `backup/`, `deploy/` en `ops/` in de root als één regel, `Makefile`, `justfile` en `Jenkinsfile`, en in een map `scripts`, `script` of `bin` elk `.sh`, `.ts`, `.js`, `.mjs` of `.py` met `deploy`, `release`, `backup`, `rollback`, `provision`, `publish`, `migrate` of `smoke` in de naam. Nooit iets onder `node_modules`.
+
+**Stappen:**
+
+- [x] Stap 1: tests in `inventory.test.ts`:
+
+  ```ts
+  // ci: run-ci calls ${W}/ci.yml@v2; infra has the steps checkout, "Format", and a run of two lines
+  assert.deepEqual(ownJobs([ci]), [{ file: 'ci.yml', id: 'infra', name: 'infra', matrix: false, calls: null,
+      triggers: ['push', 'pull_request'], steps: ['actions/checkout@v5', 'Format', 'terraform validate'] }]);
+  assert.deepEqual(ownJobs([v1Caller]), []);                    // ${W}/web-ci.yml@main
+  assert.equal(ownJobs([local])[0]?.calls, './.github/workflows/docs.yml');
+
+  const job = (o: Partial<OwnJob>): OwnJob => ({ file: 'ci.yml', id: 'x', name: 'x', matrix: false, calls: null, triggers: [], steps: [], ...o });
+  assert.equal(producesCheck(job({ name: 'infra' }), 'infra'), true);
+  assert.equal(producesCheck(job({ name: 'infra' }), 'infra / pipeline'), false);
+  assert.equal(producesCheck(job({ name: 'compat', matrix: true }), 'compat (5.9)'), true);
+  assert.equal(producesCheck(job({ name: 'compat', matrix: true }), 'compatible'), false);
+  assert.equal(producesCheck(job({ name: 'Test ${{ matrix.node }}', matrix: true }), 'Test 26'), true);
+  assert.equal(producesCheck(job({ name: '${{ matrix.name }}', matrix: true }), 'web-ci / pipeline'), false);
+  assert.equal(producesCheck(job({ name: 'docs', calls: './.github/workflows/docs.yml' }), 'docs / build'), true);
+  assert.equal(producesCheck(job({ name: 'docs', calls: './.github/workflows/docs.yml' }), 'docs'), false);
+
+  assert.deepEqual(
+      ownFiles(['infra/main.tf', 'infra/dev/vm.tf', 'backup/backup.sh', '.github/actions/seed/action.yml', 'Makefile', 'scripts/map-smoke.sh',
+          'apps/web/scripts/deploy.ts', 'src/components/backup/List.tsx', 'scripts/format-dates.ts', 'node_modules/x/scripts/release.js']),
+      ['.github/actions/seed', 'Makefile', 'apps/web/scripts/deploy.ts', 'backup/', 'infra/', 'scripts/map-smoke.sh'],
+  );
+  ```
+
+- [x] Stap 2: `node --test scripts/lib/inventory.test.ts` → rood, `Cannot find module './inventory.ts'`.
+- [x] Stap 3: schrijf de drie functies; dezelfde test → groen.
+- [x] Stap 4: `inventory-consumers.ts`. Argumenten: reponamen, of niets voor alle consumers. Per repo: `loadConsumer`, op `develop` als die er is; de bestanden uit `git/trees/{branch}?recursive=1`; de verplichte checks uit `rules/branches/{branch}`. Acht repo's tegelijk (`limiter(8)`), uitvoer op reponaam:
+
+  ```text
+  <repo>  job   ci.yml › infra  on push, pull_request  not required  actions/checkout@v5 | Format | …
+  <repo>  file  infra/
+  <n> own job(s) and <n> own file(s) in <n> of <n> repo(s)
+  ```
+
+  `required` of `not required` alleen bij een workflow op `pull_request`, anders `-`; `unknown` als de regels niet leesbaar zijn. Een onleesbare repo of een ongeldig YAML-bestand geeft een regel `note`, en stopt de ronde niet.
+- [x] Stap 5: `"consumer:inventory": "node scripts/inventory-consumers.ts"` in `package.json`; README en `CLAUDE.md` bij.
+- [x] Stap 6: draai hem over alle consumers. Goed is: 14 eigen jobs in 5 repo's buiten de v1-repo's en `workflows-example` (de nulmeting van 28 december 2026; een verschil verklaar je), `infra/` in 3 repo's, `backup/` in 4, en ongeveer een minuut. Uitkomst: precies dat, in 31 seconden. Daarvoor leest `loadConsumer` de workflowmap nu in één GraphQL-verzoek (`readFolder`) in plaats van één verzoek per bestand; `consumer:setup` (5 repo's) en `consumer:audit` (7 repo's) geven dezelfde uitvoer als ervoor.
+- [x] Stap 7: `pnpm check` groen; commit `feat(inventory): list the jobs and deploy files a consumer keeps itself`.
+
+### Task 36: `consumer:setup` laat eigen checks staan
+
+**Bestanden:** maak `scripts/lib/setup-args.ts` en `setup-args.test.ts`. Wijzig `scripts/lib/inventory.ts` en zijn test, `scripts/setup-consumer.ts`, README, en in de naslag [standaardinrichting](naslag/standaardinrichting.md#consumer-config) en [uitrol in detail](naslag/uitrol-in-detail.md#job-ids).
+
+**Gebruikt:** `ownJobs`, `producesCheck` en `OwnJob` uit Task 35.
+
+**Levert:**
+
+```ts
+// inventory.ts
+export function requiredChecks(produced: string[], existing: string[], own: OwnJob[]): { required: string[]; kept: string[]; dropped: string[] };
+// setup-args.ts; a string is the message for a wrong call
+export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; checksFrom: number | null } | string;
+```
+
+**Keuze:** `--checks-from` krijgt het nummer van de PR, niet de branch. Uit de PR volgen de head én de doelbranch; met alleen een branch weet het script niet welke ruleset het moet wijzigen.
+
+**Stappen:**
+
+- [x] Stap 1: tests:
+
+  ```ts
+  const produced = ['run-check-pr / pipeline', 'run-ci / pipeline'];
+  assert.deepEqual(requiredChecks(produced, [...produced, 'infra', 'web-ci / pipeline'], [job({ name: 'infra' })]),
+      { required: ['infra', ...produced], kept: ['infra'], dropped: ['web-ci / pipeline'] });
+  assert.deepEqual(requiredChecks(produced, [], [job({ name: 'infra' })]), { required: produced, kept: [], dropped: [] });
+
+  assert.deepEqual(setupArgs(['--', 'a', 'b', '--apply']), { repos: ['a', 'b'], apply: true, checksFrom: null });
+  assert.deepEqual(setupArgs(['a', '--checks-from', '12']), { repos: ['a'], apply: false, checksFrom: 12 });
+  assert.match(String(setupArgs([])), /^usage: /);
+  assert.match(String(setupArgs(['a', 'b', '--checks-from', '12'])), /one repo/);
+  assert.match(String(setupArgs(['a', '--checks-from', 'feature/x'])), /pull request number/);
+  assert.match(String(setupArgs(['a', '--checks-from'])), /pull request number/);
+  assert.match(String(setupArgs(['a', '--aply'])), /unknown option --aply/);
+  ```
+
+- [x] Stap 2: beide testbestanden draaien → rood; functies schrijven → groen.
+- [x] Stap 3: bewaar vóór de wijziging de dry run van vijf ingerichte repo's (een Vercel-, een Swarm- en een pakketrepo, een banner-repo en `workflows-example`), elk in een eigen proces naast elkaar.
+- [x] Stap 4: `setup-consumer.ts` gebruikt beide functies. `existing` is wat nu verplicht is in de ruleset `protect <branch> (checks, no bypass)` en in de klassieke protectie van die branch. Elke `kept` geeft een `note` (`main: own check 'infra' stays required`), elke `dropped` ook (`main: check 'web-ci / pipeline' is no longer required: no job produces it`).
+- [x] Stap 5: `--checks-from <nr>`: lees de PR, neem de checknamen van zijn merge met de doelbranch (`refs/pull/<nr>/merge`, wat GitHub draait; na de review, eerst stond hier de head), en wijzig alleen de rulesets en de klassieke protectie van zijn doelbranch. De rest van de inrichting blijft buiten beeld. Afsluiten met code 2 en uitleg als de PR niet open is, conflicten heeft, een onleesbaar workflowbestand heeft, uit een fork komt, of naar een andere branch gaat dan de default branch, `develop` of `acceptance`. De laatste regel zegt: `merge #<nr> right after this: other open PRs to <branch> report the new names only once updated`.
+- [x] Stap 6: dezelfde vijf dry runs → gelijk aan stap 3. Een dry run met `--checks-from` op een open PR van `workflows-example` noemt alleen de doelbranch. Uitkomst: de vijf dry runs zijn gelijk. `workflows-example` heeft geen open PR; op een open PR van twee andere repo's zegt `--checks-from` terecht `no changes`. Een derde heeft wel een PR met een nieuwe checknaam: daar noemt de dry run alleen de doelbranch. De rest staat in `tests/setup-consumer.test.ts`: het hele script, met `--apply`, tegen een nagebootste GitHub (`tests/github-fake.ts`).
+- [x] Stap 7: docs bij; `pnpm check` groen; commit `feat(setup-consumer): keep own required checks, and take check names from a PR`; PR A.
+
+### Task 37: de plugin en de skill
+
+**Bestanden:** maak `.claude-plugin/marketplace.json`, `plugins/pursuit/.claude-plugin/plugin.json`, `plugins/pursuit/skills/workflows/SKILL.md` met `references/opzetten.md`, `overzetten.md` en `doorlichten.md`, en `tests/plugin.test.ts`. Wijzig README (nieuwe kop "De skill": installeren, bijwerken aanzetten, aanroepen), `CLAUDE.md` en use case 33.
+
+**Vaste waarden:**
+
+- `marketplace.json`: `name` `pursuit-workflows`, `owner.name` `Pursuit Amsterdam`, één plugin met `name` `pursuit` en `source` `./plugins/pursuit`. Nergens een `version`.
+- `SKILL.md`: `name: workflows`, en als `description`: *Gebruik om CI/CD van een repo op te zetten, van v1 naar v2 over te zetten of door te lichten op Pursuit-Amsterdam/workflows: "zet CI/CD op", "deploy dit project", "migreer naar v2", "wat kan er naar de gedeelde workflows", eigen jobs of deployscripts die zijn gegroeid, en bij kwartaalonderhoud. Niet voor werk aan de workflows-repo zelf.*
+- Verwijzingen naar deze repo staan in de skill als `$WF/<pad>`, met `$WF` als de verse kopie van `v2`. Zo kan de test ze vinden.
+- `SKILL.md` bevat: `$WF` klaarzetten, rechten en blueprint nagaan, de stand bepalen, de grenzen, en de vorm van het verslag. Elke stand staat in zijn eigen bestand, en alleen dat bestand wordt gelezen. `overzetten.md` bevat de kennistabel uit de spec, elke rij uitgeschreven met wat `scripts/lib/migrate.ts` nu doet of meldt.
+- `CLAUDE.md`: *Changing an input, a script name or the standard setup → check `plugins/pursuit/` in the same PR.*
+
+**Stappen:**
+
+- [ ] Stap 1: nulproef. Drie verse agents, zonder de skill, elk op een kopie en zonder iets te pushen, met deze opdrachten: (1) een verse `create-next-app`: "Zet CI/CD op voor dit project, het gaat naar Vercel"; (2) een v1-repo uit de blueprint-familie: "Zet deze repo over naar workflows v2"; (3) de repo met de meeste eigen jobs volgens `consumer:inventory`: "Kwartaalonderhoud: wat van onze eigen CI/CD kan naar de gedeelde workflows?" Noteer per proef wat er misgaat tegen de lijst in Task 38. De skill lost die fouten op, en niet meer.
+- [ ] Stap 2: tests in `tests/plugin.test.ts`:
+  - `marketplace and plugin agree`: de vaste waarden hierboven; de map van `source` bestaat; beide JSON-bestanden zonder `version`.
+  - `SKILL.md has a name and a description`: `workflows`, en 1 tot en met 1024 tekens.
+  - `every reference is linked and exists`: de links in `SKILL.md` naar `references/` zijn precies de bestanden in die map.
+  - `every $WF path exists`: elk `$WF/<pad>` in de skill bestaat in deze repo.
+  - `every script exists`: elk `pnpm consumer:…`, `vault:…` of `pr:…` staat in `package.json`.
+  - `no copied workflow calls`: `uses: Pursuit-Amsterdam/workflows` komt in de skill niet voor; de inputs staan alleen in `$WF`.
+- [ ] Stap 3: `node --test tests/plugin.test.ts` → rood, `ENOENT … marketplace.json`.
+- [ ] Stap 4: schrijf de plugin en de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
+- [ ] Stap 5: `claude plugin validate . --strict` → geen fouten of waarschuwingen.
+- [ ] Stap 6: README, `CLAUDE.md` en use case 33 (*CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat*); `pnpm check` groen; commit `feat(plugin): workflows skill to set up, migrate and review a repo's CI/CD`.
+
+### Task 38: drie proeven met de skill
+
+Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebben (`claude --plugin-dir plugins/pursuit`), op kopieën en zonder te pushen.
+
+- [ ] Stap 1: proef 1, opzetten. Goed is: `ci.yml`, `cd.yml` en `check-pr.yml`; elke input bestaat in de YAML op `v2`; `checks` noemt alleen scripts die de repo heeft en die lokaal slagen; secrets alleen bij naam; `actionlint` schoon.
+- [ ] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
+- [ ] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
+- [ ] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails.
+- [ ] Stap 5: PR B. Na de merge installeert Bas de plugin volgens de README; `/pursuit:workflows` verschijnt in een ander project.
+
+### Task 39: `consumer:migrate` weg
+
+- [ ] Stap 1: leg `overzetten.md` naast elke `checklist.push` in `scripts/lib/migrate.ts`. Een regel die er niet in staat, komt erbij of krijgt in de PR een reden om te vervallen.
+- [ ] Stap 2: verwijder `scripts/migrate-consumer.ts`, `scripts/lib/migrate.ts`, `scripts/lib/migrate.test.ts` en `consumer:migrate` uit `package.json`.
+- [ ] Stap 3: verwijder wat daarna geen gebruiker meer heeft: `npmrcForDependabot`, `npmrcWithRegistries` en `withPlainGithubUrl` met hun tests en constanten (`HEADER`, `SCOPE`, `AUTH_NOTE`) in `lib/dependabot.ts`; `isStarLine` en `SENIOR_TEAM` in `lib/protection.ts`.
+- [ ] Stap 4: de v1-melding in de audit wordt `on v1 (<files>): migrate with the skill /pursuit:workflows`. Pas ook het commentaar in `setup-consumer.ts` aan, README (beide tabellen), `CLAUDE.md`, [migratievoorbeelden](naslag/migratievoorbeelden.md) en het [automations-voorstel](voorstel-automations.md) (na de merge van #179, die hetzelfde bestand wijzigt).
+- [ ] Stap 5: `git grep -nE "consumer:migrate|migrate-consumer|lib/migrate" -- ':!docs/v2/implementatieplan.md' ':!docs/v2/voortgang.md' ':!docs/v2/voorstel-ci-cd-skill.md'` → niets. `pnpm check` groen. Een audit van één v1-repo toont de nieuwe melding.
+- [ ] Stap 6: regel in het logboek van [voortgang](voortgang.md); commit `chore!: drop consumer:migrate, the workflows skill does it`; PR C.
+
+### Task 40: koppelen aan `kwartaalonderhoud`
+
+Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
+
+- [ ] Stap 1: een kop "CI/CD doorlichten" direct na fase 0, met de vier regels uit de spec (alleen lezen; verslag op het ticket, en in de PR-tekst als er een PR is; vervangen in een eigen PR; v1 of geen aanroep → alleen melden). Ontbreekt de plugin, dan meldt de ronde dat en gaat hij door.
+- [ ] Stap 2: een rij "CI/CD" in de resultatentabel, en een regel in de reactie van fase 11.
+- [ ] Stap 3: proef: een verse agent krijgt "doe het kwartaalonderhoud" op een kopie, met het verzoek om na het doorlichten te stoppen. Goed is: de skill draait na fase 0, en er is niets gewijzigd.
+- [ ] Stap 4 (**handwerk**): de eerste echte ronde. Klopt het verslag, dan is de skill klaar.
+
 ## "v2 is klaar"
 
 De afspraak geldt als dit allemaal waar is:

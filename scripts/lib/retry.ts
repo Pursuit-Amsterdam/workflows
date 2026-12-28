@@ -1,9 +1,15 @@
 // Trying a GitHub call again: the pure part, without GitHub access, so it can
 // be tested without a token. github.ts applies it to every GET.
 
-/** A failure on GitHub's side (5xx) or on the way there (no status at all). A 4xx is an answer. */
+/**
+ * A failure on GitHub's side (5xx) or on the way there (no status at all). A 4xx
+ * is an answer, and so is a GraphQL error with a type (NOT_FOUND, FORBIDDEN):
+ * those come without a status. Its own failures GraphQL reports without a type.
+ */
 export function transient(err: unknown): boolean {
-    const status = typeof err === 'object' && err !== null && 'status' in err ? Number(err.status) : undefined;
+    const { status: code, errors } = (typeof err === 'object' && err !== null ? err : {}) as { status?: unknown; errors?: unknown };
+    if (Array.isArray(errors) && errors.length > 0 && errors.every((e: { type?: string } | null) => e?.type)) return false;
+    const status = code === undefined ? undefined : Number(code);
     return status === undefined || status >= 500;
 }
 
