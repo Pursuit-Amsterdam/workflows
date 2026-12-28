@@ -2,7 +2,7 @@
 // which environments need CUSTOM_GITHUB_TOKEN. Run: node --test scripts/lib/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dependabotNeedsToken, readsTokenDirectly, tokenEnvironments } from './token.ts';
+import { dependabotNeedsToken, needsRepoToken, tokenEnvironments } from './token.ts';
 import { parseWorkflow } from './workflow.ts';
 
 const W = 'Pursuit-Amsterdam/workflows/.github/workflows';
@@ -84,7 +84,7 @@ jobs:
     assert.deepEqual(tokenEnvironments([wf]), []);
 });
 
-test('readsTokenDirectly: a job of its own that names the secret, not a caller that passes it on', () => {
+test('needsRepoToken: a job of its own that names the secret, not a v2 caller that passes it on', () => {
     const inherit = parseWorkflow('ci.yml', `on: push
 jobs:
     run-ci:
@@ -104,8 +104,15 @@ jobs:
               env:
                   TOKEN: \${{ secrets.CUSTOM_GITHUB_TOKEN }}
 `);
-    assert.equal(readsTokenDirectly([inherit]), false);
-    assert.equal(readsTokenDirectly([inherit, own]), true);
+    assert.equal(needsRepoToken([inherit]), false);
+    assert.equal(needsRepoToken([inherit, own]), true);
+});
+
+test('needsRepoToken: a v1 call, but not a v1 action that gets no token', () => {
+    const v1 = parseWorkflow('web-ci.yml', `on: push\njobs:\n    run-ci:\n        uses: ${W}/web-ci.yml@main\n        secrets: inherit\n`);
+    const action = parseWorkflow('own.yml', `on: push\njobs:\n    a:\n        steps:\n            - uses: Pursuit-Amsterdam/workflows/.github/actions/setup-version@main\n`);
+    assert.equal(needsRepoToken([v1]), true);
+    assert.equal(needsRepoToken([action]), false);
 });
 
 test('dependabotNeedsToken: only a registry that reads with the secret', () => {

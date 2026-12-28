@@ -34,13 +34,16 @@ export function tokenEnvironments(workflows: Workflow[]): string[] {
 }
 
 /**
- * A job of the repo's own (with steps) reads the secret: without an environment
- * it sees only the repo secret. A caller of a v2 workflow does not count, also
- * when it passes the secret explicitly: the environment secret of the called
- * job wins over what the caller passes.
+ * A job leans on the secret at repo level: one of the repo's own (with steps)
+ * that reads it, since without an environment it sees nothing else, or a call to
+ * a v1 workflow, whose CI runs in no environment. A caller of a v2 workflow does
+ * not count, also when it passes the secret explicitly: the environment secret of
+ * the called job wins over what the caller passes.
  */
-export function readsTokenDirectly(workflows: Workflow[]): boolean {
-    return workflows.some(wf => jobs(wf).some(([, job]) => job.uses === undefined && JSON.stringify(job).includes('secrets.CUSTOM_GITHUB_TOKEN')));
+export function needsRepoToken(workflows: Workflow[]): boolean {
+    return workflows.some(wf =>
+        jobs(wf).some(([, job]) => (typeof job.uses === 'string' ? CALL.test(job.uses) && job.uses.endsWith('@main') : JSON.stringify(job).includes('secrets.CUSTOM_GITHUB_TOKEN'))),
+    );
 }
 
 /** Dependabot reads GitHub Packages with the token, so it needs the Dependabot secret. */

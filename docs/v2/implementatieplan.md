@@ -1139,12 +1139,12 @@ Wat v2 mist, en wat de repo zelf moet doen, lokaal nagelopen op een clone:
 
 **Spec:** [voorstel CI/CD-skill](voorstel-ci-cd-skill.md), goedgekeurd door Bas op 28 december 2026. Lees die eerst; hier staat alleen wat de spec openlaat.
 
-**Aanpak:** eerst de twee scripts waar de skill op leunt, dan de plugin, dan drie proeven, en pas daarna gaat `consumer:migrate` weg. Drie PR's naar `v2`:
+**Aanpak:** eerst de twee scripts waar de skill op leunt, dan de skill, dan drie proeven, en pas daarna gaat `consumer:migrate` weg. Drie PR's naar `v2`:
 
 | PR | Taken | Waarom apart |
 | --- | --- | --- |
 | A `feature/ci-cd-skill` | 35, 36 | de skill draait de scripts van `v2`, dus die staan er eerst |
-| B `feature/ci-cd-plugin` | 37, 38 | na de merge krijgt iedereen met de plugin hem: eerst de proeven |
+| B `feature/workflows-skill` | 37, 38 | na de merge gebruikt iedereen met de skill deze versie: eerst de proeven |
 | C `feature/drop-migrate` | 39 | pas als `overzetten.md` op `v2` staat |
 
 **Geldt voor elke taak:**
@@ -1275,49 +1275,50 @@ export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; ch
 - [x] Stap 6: dezelfde vijf dry runs → gelijk aan stap 3. Een dry run met `--checks-from` op een open PR van `workflows-example` noemt alleen de doelbranch. Uitkomst: de vijf dry runs zijn gelijk. `workflows-example` heeft geen open PR; op een open PR van twee andere repo's zegt `--checks-from` terecht `no changes`. Een derde heeft wel een PR met een nieuwe checknaam: daar noemt de dry run alleen de doelbranch. De rest staat in `tests/setup-consumer.test.ts`: het hele script, met `--apply`, tegen een nagebootste GitHub (`tests/github-fake.ts`).
 - [x] Stap 7: docs bij; `pnpm check` groen; commit `feat(setup-consumer): keep own required checks, and take check names from a PR`; PR A.
 
-### Task 37: de plugin en de skill
+### Task 37: de skill
 
-**Bestanden:** maak `.claude-plugin/marketplace.json`, `plugins/pursuit/.claude-plugin/plugin.json`, `plugins/pursuit/skills/workflows/SKILL.md` met `references/opzetten.md`, `overzetten.md` en `doorlichten.md`, en `tests/plugin.test.ts`. Wijzig README (nieuwe kop "De skill": installeren, bijwerken aanzetten, aanroepen), `CLAUDE.md` en use case 33.
+**Bestanden:** maak `skills/pursuit-workflows/SKILL.md` met `references/opzetten.md`, `overzetten.md` en `doorlichten.md`, en `tests/skill.test.ts`. Wijzig README (nieuwe kop "De skill": koppelen, aanroepen), `CLAUDE.md` en use case 33.
 
 **Vaste waarden:**
 
-- `marketplace.json`: `name` `pursuit-workflows`, `owner.name` `Pursuit Amsterdam`, één plugin met `name` `pursuit` en `source` `./plugins/pursuit`. Nergens een `version`.
-- `SKILL.md`: `name: workflows`, en als `description`: *Gebruik om CI/CD van een repo op te zetten, van v1 naar v2 over te zetten of door te lichten op Pursuit-Amsterdam/workflows: "zet CI/CD op", "deploy dit project", "migreer naar v2", "wat kan er naar de gedeelde workflows", eigen jobs of deployscripts die zijn gegroeid, en bij kwartaalonderhoud. Niet voor werk aan de workflows-repo zelf.*
-- Verwijzingen naar deze repo staan in de skill als `$WF/<pad>`, met `$WF` als de verse kopie van `v2`. Zo kan de test ze vinden.
+- Geen plugin en geen marketplace (Bas, 28 december 2026; eerst stond hier wel een plugin `pursuit`). Eén map, die iedereen met een symlink in `~/.claude/skills/` zet.
+- `SKILL.md`: `name: pursuit-workflows`, en als `description`: *Gebruik om CI/CD van een repo op te zetten, van v1 naar v2 over te zetten of door te lichten op Pursuit-Amsterdam/workflows: "zet CI/CD op", "deploy dit project", "migreer naar v2", "wat kan er naar de gedeelde workflows", eigen jobs of deployscripts die zijn gegroeid, en bij kwartaalonderhoud. Niet voor werk aan de workflows-repo zelf.*
+- Verwijzingen naar deze repo staan in de skill als `$WF/<pad>`, met `$WF` als de verse kopie van `v2`. Zo kan de test ze vinden. Ook de drie bestanden in `references/` leest de skill uit `$WF`, zodat een oude koppeling geen oude instructies geeft.
 - `SKILL.md` bevat: `$WF` klaarzetten, rechten en blueprint nagaan, de stand bepalen, de grenzen, en de vorm van het verslag. Elke stand staat in zijn eigen bestand, en alleen dat bestand wordt gelezen. `overzetten.md` bevat de kennistabel uit de spec, elke rij uitgeschreven met wat `scripts/lib/migrate.ts` nu doet of meldt.
-- `CLAUDE.md`: *Changing an input, a script name or the standard setup → check `plugins/pursuit/` in the same PR.*
+- `CLAUDE.md`: *Changing an input, a script name or the standard setup → check `skills/pursuit-workflows/` in the same PR.*
 
 **Stappen:**
 
-- [ ] Stap 1: nulproef. Drie verse agents, zonder de skill, elk op een kopie en zonder iets te pushen, met deze opdrachten: (1) een verse `create-next-app`: "Zet CI/CD op voor dit project, het gaat naar Vercel"; (2) een v1-repo uit de blueprint-familie: "Zet deze repo over naar workflows v2"; (3) de repo met de meeste eigen jobs volgens `consumer:inventory`: "Kwartaalonderhoud: wat van onze eigen CI/CD kan naar de gedeelde workflows?" Noteer per proef wat er misgaat tegen de lijst in Task 38. De skill lost die fouten op, en niet meer.
-- [ ] Stap 2: tests in `tests/plugin.test.ts`:
-  - `marketplace and plugin agree`: de vaste waarden hierboven; de map van `source` bestaat; beide JSON-bestanden zonder `version`.
-  - `SKILL.md has a name and a description`: `workflows`, en 1 tot en met 1024 tekens.
-  - `every reference is linked and exists`: de links in `SKILL.md` naar `references/` zijn precies de bestanden in die map.
+- [x] Stap 1: nulproef. Drie verse agents, zonder de skill, elk op een kopie en zonder iets te pushen, met deze opdrachten: (1) een verse `create-next-app`: "Zet CI/CD op voor dit project, het gaat naar Vercel"; (2) een v1-repo uit de blueprint-familie: "Zet deze repo over naar workflows v2"; (3) de repo met de meeste eigen jobs volgens `consumer:inventory`: "Kwartaalonderhoud: wat van onze eigen CI/CD kan naar de gedeelde workflows?" Noteer per proef wat er misgaat tegen de lijst in Task 38. De skill lost die fouten op, en niet meer. Uitkomst: (1) goed, alleen `consumer:setup --apply` zonder dry run; (2) technisch goed, maar 23 bestanden gewijzigd in de instantie, waaronder veel `sync`-bestanden; (3) goed, maar geen schone meting, want de agent las het ontwerp in #183, en een kwartier bouwen aan een prototype waar niemand om vroeg.
+- [x] Stap 2: tests in `tests/skill.test.ts`:
+  - `SKILL.md has a name and a description`: `pursuit-workflows`, en 1 tot en met 1024 tekens.
+  - `SKILL.md names every reference, in the clone`: de paden `$WF/skills/pursuit-workflows/references/…` in `SKILL.md` zijn precies de bestanden in die map.
   - `every $WF path exists`: elk `$WF/<pad>` in de skill bestaat in deze repo.
   - `every script exists`: elk `pnpm consumer:…`, `vault:…` of `pr:…` staat in `package.json`.
   - `no copied workflow calls`: `uses: Pursuit-Amsterdam/workflows` komt in de skill niet voor; de inputs staan alleen in `$WF`.
-- [ ] Stap 3: `node --test tests/plugin.test.ts` → rood, `ENOENT … marketplace.json`.
-- [ ] Stap 4: schrijf de plugin en de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
-- [ ] Stap 5: `claude plugin validate . --strict` → geen fouten of waarschuwingen.
-- [ ] Stap 6: README, `CLAUDE.md` en use case 33 (*CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat*); `pnpm check` groen; commit `feat(plugin): workflows skill to set up, migrate and review a repo's CI/CD`.
+  - Na de review erbij: elke kop, tabelrij, optie en input die de skill noemt bestaat; en de twee scripts in `SKILL.md` ("Bepaal de stand" en "Controleer je aanroepen") draaien in de test in een verzonnen project.
+- [x] Stap 3: `node --test tests/skill.test.ts` → rood, `ENOENT … SKILL.md`.
+- [x] Stap 4: schrijf de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
+- [x] Stap 5: koppel de skill in een lege map (`.claude/skills/`) → `/pursuit-workflows` start.
+- [x] Stap 6: README, `CLAUDE.md` en use case 33 (*CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat*); `pnpm check` groen; commit `feat(skill): workflows skill to set up, migrate and review a repo's CI/CD`.
 
 ### Task 38: drie proeven met de skill
 
-Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebben (`claude --plugin-dir plugins/pursuit`), op kopieën en zonder te pushen.
+Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebben (gekoppeld in `.claude/skills/`), op kopieën en zonder te pushen.
 
-- [ ] Stap 1: proef 1, opzetten. Goed is: `ci.yml`, `cd.yml` en `check-pr.yml`; elke input bestaat in de YAML op `v2`; `checks` noemt alleen scripts die de repo heeft en die lokaal slagen; secrets alleen bij naam; `actionlint` schoon.
-- [ ] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
-- [ ] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
-- [ ] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails.
-- [ ] Stap 5: PR B. Na de merge installeert Bas de plugin volgens de README; `/pursuit:workflows` verschijnt in een ander project.
+- [x] Stap 1: proef 1, opzetten. Goed is: `ci.yml`, `cd.yml` en `check-pr.yml`; elke input bestaat in de YAML op `v2`; `checks` noemt alleen scripts die de repo heeft en die lokaal slagen; secrets alleen bij naam; `actionlint` schoon.
+- [x] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
+- [x] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
+- [x] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails. Uitkomst: alle drie goed in de eerste ronde, dus niets bijgesteld.
+- [x] Stap 4b: na de review van PR B zijn de state-check, de mergevolgorde, de losse actions en het opzetten naast eigen CI aangepast. Twee extra proeven daarop: een repo met eigen CI zonder aanroep, en een gewone v1-repo zonder `develop`. Allebei goed. De tweede vond dat `consumer:setup --apply` bij een v1-repo het enige `CUSTOM_GITHUB_TOKEN` verwijderde; opgelost in dezelfde PR.
+- [ ] Stap 5: PR B (#184, klaar voor review). Na de merge koppelt Bas de skill volgens de README; `/pursuit-workflows` verschijnt in een ander project.
 
 ### Task 39: `consumer:migrate` weg
 
 - [ ] Stap 1: leg `overzetten.md` naast elke `checklist.push` in `scripts/lib/migrate.ts`. Een regel die er niet in staat, komt erbij of krijgt in de PR een reden om te vervallen.
 - [ ] Stap 2: verwijder `scripts/migrate-consumer.ts`, `scripts/lib/migrate.ts`, `scripts/lib/migrate.test.ts` en `consumer:migrate` uit `package.json`.
 - [ ] Stap 3: verwijder wat daarna geen gebruiker meer heeft: `npmrcForDependabot`, `npmrcWithRegistries` en `withPlainGithubUrl` met hun tests en constanten (`HEADER`, `SCOPE`, `AUTH_NOTE`) in `lib/dependabot.ts`; `isStarLine` en `SENIOR_TEAM` in `lib/protection.ts`.
-- [ ] Stap 4: de v1-melding in de audit wordt `on v1 (<files>): migrate with the skill /pursuit:workflows`. Pas ook het commentaar in `setup-consumer.ts` aan, README (beide tabellen), `CLAUDE.md`, [migratievoorbeelden](naslag/migratievoorbeelden.md) en het [automations-voorstel](voorstel-automations.md) (na de merge van #179, die hetzelfde bestand wijzigt).
+- [ ] Stap 4: de v1-melding in de audit wordt `on v1 (<files>): migrate with the skill /pursuit-workflows`. Pas ook het commentaar in `setup-consumer.ts` aan, README (beide tabellen), `CLAUDE.md`, [migratievoorbeelden](naslag/migratievoorbeelden.md) en het [automations-voorstel](voorstel-automations.md) (na de merge van #179, die hetzelfde bestand wijzigt).
 - [ ] Stap 5: `git grep -nE "consumer:migrate|migrate-consumer|lib/migrate" -- ':!docs/v2/implementatieplan.md' ':!docs/v2/voortgang.md' ':!docs/v2/voorstel-ci-cd-skill.md'` → niets. `pnpm check` groen. Een audit van één v1-repo toont de nieuwe melding.
 - [ ] Stap 6: regel in het logboek van [voortgang](voortgang.md); commit `chore!: drop consumer:migrate, the workflows skill does it`; PR C.
 

@@ -1,6 +1,6 @@
 # Voorstel: een skill voor CI/CD op workflows v2
 
-> Status: **goedgekeurd door Bas** (28 december 2026). Het bouwplan: [Task 35–40](implementatieplan.md#task-3540-de-cicd-skill).
+> Status: **goedgekeurd door Bas** (28 december 2026). Dezelfde dag gewijzigd: geen plugin en geen marketplace, maar een gewone skillmap in deze repo (zie [Verspreiding](#verspreiding)). Het bouwplan: [Task 35–40](implementatieplan.md#task-3540-de-cicd-skill).
 >
 > Deze repo is publiek. In dit voorstel, in de skill en in issues staan daarom geen klantnamen bij een zwakke plek, geen hosts, geen kluisnamen en geen waarden.
 
@@ -48,26 +48,25 @@
 ### Bestanden
 
 ```text
-.claude-plugin/marketplace.json                  marketplace `pursuit-workflows`
-plugins/pursuit/.claude-plugin/plugin.json       plugin `pursuit`, zonder `version`
-plugins/pursuit/skills/workflows/SKILL.md        stand bepalen, grenzen, verslag
-plugins/pursuit/skills/workflows/references/
+skills/pursuit-workflows/SKILL.md                stand bepalen, grenzen, verslag
+skills/pursuit-workflows/references/
     opzetten.md  overzetten.md  doorlichten.md
 scripts/inventory-consumers.ts                   `pnpm consumer:inventory`
 scripts/lib/inventory.ts, inventory.test.ts      welke jobs en bestanden zijn van de repo zelf
 scripts/setup-consumer.ts, lib/consumer.ts       eigen verplichte checks blijven; `--checks-from`
-tests/plugin.test.ts                             de skill klopt met deze repo
+tests/skill.test.ts                              de skill klopt met deze repo
 ```
 
-- Aanroep: `/pursuit:workflows`, of vanzelf bij een vraag over CI/CD, deployen of overstappen naar v2.
+- Aanroep: `/pursuit-workflows`, of vanzelf bij een vraag over CI/CD, deployen of overstappen naar v2.
 - Taal: Nederlands, zoals de andere docs. YAML-commentaar en commits blijven Engels.
-- De plugin heet `pursuit`, zodat `kwartaalonderhoud` er later bij kan.
-- Zonder `version` krijgt iedereen elke commit op `v2`. Een PR die een input wijzigt, past de skill in dezelfde PR aan.
+- Niet kortweg `workflows`: `/workflows` is al een commando van Claude Code.
+- Een PR die een input wijzigt, past de skill in dezelfde PR aan.
 
 ### Verspreiding
 
-- Eenmalig per persoon: `claude plugin marketplace add Pursuit-Amsterdam/workflows` en `claude plugin install pursuit@pursuit-workflows`. De default branch is `v2`, dus een ref is niet nodig.
-- Automatisch bijwerken staat voor zulke marketplaces standaard uit: aanzetten via `/plugin` → Marketplaces.
+- Eenmalig per persoon: een symlink van `skills/pursuit-workflows` in een checkout van deze repo naar `~/.claude/skills/pursuit-workflows`.
+- Bijwerken hoeft niet. De gekoppelde `SKILL.md` haalt eerst een verse kopie van `v2` op en leest daaruit de rest van de skill.
+- Afgewezen: een plugin met een marketplace in deze repo (Bas, 28 december 2026).
 - Afgewezen: uploaden in de Organization library. Die kopie loopt achter op `v2`, tenzij iemand hem telkens opnieuw uploadt.
 
 ### Altijd de actuele v2
@@ -138,7 +137,7 @@ Verandert de naam van een verplichte check, dan blokkeert de oude naam de merge 
    | Uitkomst | Actie |
    | --- | --- |
    | v2 kan dit al | vervangen, in een eigen PR in het project |
-   | Niet in v2, nodig in 2 of meer repo's | kandidaat: issue in deze repo; het project houdt zijn job |
+   | Niet in v2, nodig in 2 of meer repo's | kandidaat: melden; het project houdt zijn job |
    | Alleen hier nodig | laten staan, met één regel commentaar erboven: `# Own job, not in workflows v2: <reason> (<yyyy-mm>)` |
    | Geen CI/CD, wel in meer repo's | melden als kandidaat voor een gedeeld image of pakket |
 
@@ -149,7 +148,7 @@ Verandert de naam van een verplichte check, dan blokkeert de oude naam de merge 
    - **Alleen productie, of geen `develop`:** het bewijs komt pas bij de eerstvolgende release. De PR zegt dat, en het punt blijft open op het ticket.
 4. **Verplichte checks.** Meld elke eigen job die niet verplicht is, en vraag of dat klopt. Een job die zichzelf met `if:` overslaat, mag verplicht zijn: overgeslagen telt als geslaagd.
 
-**Een kandidaat-issue** beschrijft de functie, het aantal repo's en het principe dat erbij hoort, zonder klantnaam. De namen staan op het Asana-ticket. Een senior beslist en bouwt, via een gewone PR naar `v2`.
+**Een kandidaat** beschrijft de functie, de repo's en het principe dat erbij hoort. Hij staat in het verslag en op het Asana-ticket, niet in een issue: die staan in deze repo uit, en de repo is publiek. Een senior beslist en bouwt, via een gewone PR naar `v2`.
 
 ### `pnpm consumer:inventory`
 
@@ -176,7 +175,7 @@ Verandert de naam van een verplichte check, dan blokkeert de oude naam de merge 
 
 - Mergen, releasen en deployen doet een mens.
 - `consumer:setup --apply` alleen na een "ja" voor die repo, met de dry run in beeld.
-- Vanuit een project nooit een wijziging in deze repo, alleen een issue.
+- Vanuit een project nooit een wijziging in deze repo, en ook geen issue of comment.
 - Nooit een waarde van een secret tonen of vragen.
 
 ## Wat er weggaat
@@ -189,7 +188,7 @@ In een eigen PR, nadat `overzetten.md` op `v2` staat:
 
 ## Testen
 
-- **In CI** (`tests/plugin.test.ts`): de JSON klopt en `source` bestaat; `SKILL.md` heeft `name` en `description`; elk `pnpm`-commando in de skill bestaat in `package.json`; elk genoemd bestand uit deze repo bestaat. `lib/inventory.ts` en de wijziging in `consumer:setup` krijgen gewone unittests.
+- **In CI** (`tests/skill.test.ts`): `SKILL.md` heeft `name` en `description`; elk `pnpm`-commando in de skill bestaat in `package.json`; elk genoemd bestand uit deze repo bestaat. `lib/inventory.ts` en de wijziging in `consumer:setup` krijgen gewone unittests.
 - **De skill zelf**, eerst zonder en dan met de skill, op kopieën en zonder PR's te openen:
   1. een lege Next.js-repo → de drie bestanden, geen verzonnen inputs;
   2. een v1-repo uit de blueprint-familie (Python en Swarm) → een plan volgens de voorbeelden, en geen wijziging in `sync`-bestanden;
@@ -197,7 +196,7 @@ In een eigen PR, nadat `overzetten.md` op `v2` staat:
 
 ## Volgorde
 
-1. `consumer:inventory` en de wijziging in `consumer:setup`, met tests. Daarna plugin en skill.
+1. `consumer:inventory` en de wijziging in `consumer:setup`, met tests. Daarna de skill.
 2. De drie proeven; bijstellen.
 3. `consumer:migrate` weg.
 4. `kwartaalonderhoud` roept de skill aan.

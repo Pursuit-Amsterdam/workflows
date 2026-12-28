@@ -10,7 +10,8 @@
 // else the default branch. A job is `required` or `not required` on that
 // branch when its workflow runs on pull requests, `-` when it does not, and
 // `unknown` when the rules cannot be read. An own job is no deviation from the
-// standard, so this is not part of the audit, and it always exits 0.
+// standard, so this is not part of the audit, and it exits 0; the last line says
+// when repos could not be read and the numbers are incomplete.
 // Needs the local `gh` login, or GH_TOKEN.
 import { loadConsumer } from './lib/consumer.ts';
 import { ORG, get, orgRepos } from './lib/github.ts';
@@ -80,3 +81,5 @@ const consumers = results.filter(r => r.calls);
 const count = (kind: string): number => consumers.flatMap(r => r.lines).filter(l => l.kind === kind).length;
 const withOwn = consumers.filter(r => r.lines.some(l => l.kind !== 'note')).length;
 console.log(`\n${count('job')} own job(s) and ${count('file')} own file(s) in ${withOwn} of ${consumers.length} consumer repo(s).`);
+const unread = results.filter(r => r.calls === null).length;
+if (unread > 0) console.log(`${unread} repo(s) could not be read: these numbers are incomplete.`);
