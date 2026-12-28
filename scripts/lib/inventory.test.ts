@@ -2,7 +2,7 @@
 // checks those jobs produce. Run: node --test scripts/lib/
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ownFiles, ownJobs, producesCheck, type OwnJob } from './inventory.ts';
+import { ownFiles, ownJobs, producesCheck, requiredChecks, type OwnJob } from './inventory.ts';
 import { parseWorkflow } from './workflow.ts';
 
 const W = 'Pursuit-Amsterdam/workflows/.github/workflows';
@@ -100,4 +100,22 @@ test('ownFiles: deploy files, with the infra and backup folders as one line each
 
 test('ownFiles: not app code, other scripts or node_modules', () => {
     assert.deepEqual(ownFiles(['src/components/backup/List.tsx', 'scripts/format-dates.ts', 'node_modules/x/scripts/release.js', 'apps/api/infra/x.ts', 'scripts/deploy.md', 'packages/scripts/src/migrate-v1.ts']), []);
+});
+
+const PRODUCED = ['run-check-pr / pipeline', 'run-ci / pipeline'];
+
+test('requiredChecks: an own check that is required stays, a name no job produces goes', () => {
+    assert.deepEqual(requiredChecks(PRODUCED, [...PRODUCED, 'infra', 'web-ci / pipeline'], [job({ name: 'infra' })]), {
+        required: ['infra', ...PRODUCED],
+        kept: ['infra'],
+        dropped: ['web-ci / pipeline'],
+    });
+});
+
+test('requiredChecks: an own job nobody made required is not added', () => {
+    assert.deepEqual(requiredChecks(PRODUCED, [], [job({ name: 'infra' })]), { required: PRODUCED, kept: [], dropped: [] });
+});
+
+test('requiredChecks: a check that is required twice (ruleset and classic protection) counts once', () => {
+    assert.deepEqual(requiredChecks(PRODUCED, ['infra', 'infra', 'old', 'old'], [job({ name: 'infra' })]), { required: ['infra', ...PRODUCED], kept: ['infra'], dropped: ['old'] });
 });

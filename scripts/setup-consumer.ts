@@ -5,6 +5,13 @@
 //
 //   pnpm consumer:setup -- tellr-website            # dry run: what would change
 //   pnpm consumer:setup -- tellr-website --apply    # make those changes
+//   pnpm consumer:setup -- tellr-website --checks-from 12 [--apply]
+//
+// The required checks are what the calls to this repo produce, plus every own
+// check that is required already. --checks-from is for a PR that renames one:
+// GitHub waits for the old name, so its base branch must require the new names
+// just before the merge. It takes them from the PR's head, and touches only the
+// protection of the PR's base branch.
 //
 // One line per item: <repo>  <kind>  <what>. Kinds: create, update, remove
 // (changes), todo (for an admin: values this script cannot know) and note
@@ -19,18 +26,20 @@
 // Needs a token with repo admin: the local `gh` login, or GH_TOKEN.
 import { loadConsumer, producedChecks, readCodeowners, usesOnePassword, type Consumer } from './lib/consumer.ts';
 import { ORG, get, list, octokit, readFile } from './lib/github.ts';
+import { ownJobs, requiredChecks } from './lib/inventory.ts';
 import { codeownersFinding, covers, describe, normalize, reviewRuleset, tagRuleset, type Desired, type Ruleset } from './lib/protection.ts';
+import { pullRequestProblem, setupArgs, type PullRequest } from './lib/setup-args.ts';
 import { dependabotNeedsToken, readsTokenDirectly, tokenEnvironments } from './lib/token.ts';
 
 const ACTIONS_APP_ID = 15368; // GitHub Actions; required checks are pinned to it
 
-const args = process.argv.slice(2).filter(a => a !== '--');
-const apply = args.includes('--apply');
-const repos = args.filter(a => !a.startsWith('--'));
-if (repos.length === 0) {
-    console.error('usage: pnpm consumer:setup -- <repo>... [--apply]');
+function stop(message: string): never {
+    console.error(message);
     process.exit(2);
 }
+const args = setupArgs(process.argv.slice(2));
+if (typeof args === 'string') stop(args);
+const { repos, apply, checksFrom } = args;
 
 interface Item {
     repo: string;
@@ -85,6 +94,63 @@ async function upsertRuleset(repo: string, existing: Ruleset[], want: Desired): 
         message: `ruleset '${want.name}': ${describe(want)}${actual ? ` (was: ${describe(actual)})` : ''}`,
         run: () => send('PUT', '/repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...p, ruleset_id: found.id, ...want }),
     });
+}
+
+/** The two rulesets of a branch, with the checks that `from` (its workflows, or a PR's) produces; the classic protection goes once both stand. */
+async function protectBranch(c: Consumer, branch: string, from: Consumer | null, rulesets: Ruleset[]): Promise<void> {
+    const { repo } = c;
+    const p = { owner: ORG, repo };
+    const classic = await get<{ required_status_checks?: { checks?: { context: string }[] } }>('/repos/{owner}/{repo}/branches/{branch}/protection', { ...p, branch });
+    const inClassic = (classic?.required_status_checks?.checks ?? []).map(x => x.context);
+    const now = rulesets.find(r => r.name === checksRuleset(branch, [], false).name);
+    const inRuleset = now ? requiredBy(await get<Ruleset>('/repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...p, ruleset_id: now.id })) : [];
+
+    const produced = from ? producedChecks(from) : [];
+    const { required, kept, dropped } = requiredChecks(produced, [...inRuleset, ...inClassic], from ? ownJobs(from.workflows) : []);
+    if (produced.length === 0) add({ repo, kind: 'todo', message: `${branch}: no check-pr or CI caller in its workflows: no checks ruleset, classic protection stays` });
+    else {
+        for (const x of kept) add({ repo, kind: 'note', message: `${branch}: own check '${x}' stays required` });
+        for (const x of dropped.filter(x => inRuleset.includes(x))) add({ repo, kind: 'note', message: `${branch}: check '${x}' is no longer required: no job produces it` });
+        // Up to date only on the default branch of a repo without develop. Elsewhere a PR's head
+        // is protected too (develop -> main, main -> develop, develop -> acceptance), so
+        // "Update branch" would push onto it, which the rulesets refuse.
+        await upsertRuleset(repo, rulesets, checksRuleset(branch, required, branch === c.defaultBranch && !c.hasDevelop));
+    }
+    await upsertRuleset(repo, rulesets, reviewRuleset(branch));
+    const ours = [checksRuleset(branch, [], false).name, reviewRuleset(branch).name];
+    for (const r of rulesets.filter(r => r.target === 'branch' && !ours.includes(r.name) && !r.name.startsWith('protect '))) {
+        const rs = await get<Ruleset>('/repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...p, ruleset_id: r.id });
+        const include = rs?.conditions?.ref_name?.include ?? [];
+        if (include.includes(`refs/heads/${branch}`) || include.includes('~ALL') || (branch === c.defaultBranch && include.includes('~DEFAULT_BRANCH'))) {
+            add({ repo, kind: 'note', message: `ruleset '${r.name}' also applies to ${branch}; left alone` });
+        }
+    }
+    if (classic && produced.length) {
+        const gone = inClassic.filter(x => !required.includes(x));
+        add({
+            repo,
+            kind: 'remove',
+            message: `classic branch protection on ${branch}${gone.length ? ` (its checks ${gone.join(', ')} are not required any more)` : ''}`,
+            run: () => send('DELETE', '/repos/{owner}/{repo}/branches/{branch}/protection', { ...p, branch }),
+        });
+    }
+}
+
+/** The checks a ruleset requires. */
+function requiredBy(rs: Ruleset | null): string[] {
+    return (rs?.rules ?? []).flatMap(r => ((r.parameters?.required_status_checks ?? []) as { context: string }[]).map(c => c.context));
+}
+
+/** --checks-from: the base branch of a PR requires the checks the PR's own workflows produce. */
+async function protectFromPullRequest(repo: string, number: number): Promise<string> {
+    const p = { owner: ORG, repo };
+    const c = await loadConsumer(repo);
+    if (!c) stop(`cannot read ${ORG}/${repo}`);
+    const pr = await get<PullRequest>('/repos/{owner}/{repo}/pulls/{pull_number}', { ...p, pull_number: number });
+    const problem = pullRequestProblem(`${ORG}/${repo}`, number, pr, c.defaultBranch);
+    if (pr === null || problem !== null) stop(problem ?? `${repo} has no pull request #${number}`);
+    await protectBranch(c, pr.base.ref, await loadConsumer(repo, pr.head.ref), await list<Ruleset>('/repos/{owner}/{repo}/rulesets', p));
+    return pr.base.ref;
 }
 
 // --- environments -----------------------------------------------------------
@@ -253,7 +319,9 @@ async function packageToken(c: Consumer, envs: Map<string, EnvRef>, existingEnvs
 
 // --- per repo ---------------------------------------------------------------
 
-for (const repo of repos) {
+const base = checksFrom === null ? null : await protectFromPullRequest(repos[0]!, checksFrom);
+
+for (const repo of base === null ? repos : []) {
     const p = { owner: ORG, repo };
     const c = await loadConsumer(repo);
     if (!c) {
@@ -287,32 +355,7 @@ for (const repo of repos) {
     for (const branch of branches) {
         // The checks a PR to this branch gets come from the workflows on this branch:
         // during a migration develop runs v2 while the default branch still runs v1.
-        const onBranch = branch === c.workflowsFrom ? c : await loadConsumer(repo, branch);
-        const checks = onBranch ? producedChecks(onBranch) : [];
-        if (checks.length === 0) add({ repo, kind: 'todo', message: `${branch}: no check-pr or CI caller in its workflows: no checks ruleset, classic protection stays` });
-        // Up to date only on the default branch of a repo without develop. Elsewhere a PR's head
-        // is protected too (develop -> main, main -> develop, develop -> acceptance), so
-        // "Update branch" would push onto it, which the rulesets refuse.
-        if (checks.length) await upsertRuleset(repo, rulesets, checksRuleset(branch, checks, branch === def && !c.hasDevelop));
-        await upsertRuleset(repo, rulesets, reviewRuleset(branch));
-        const ours = [checksRuleset(branch, [], false).name, reviewRuleset(branch).name];
-        for (const r of rulesets.filter(r => r.target === 'branch' && !ours.includes(r.name) && !r.name.startsWith('protect '))) {
-            const rs = await get<Ruleset>('/repos/{owner}/{repo}/rulesets/{ruleset_id}', { ...p, ruleset_id: r.id });
-            const include = rs?.conditions?.ref_name?.include ?? [];
-            if (include.includes(`refs/heads/${branch}`) || include.includes('~ALL') || (branch === def && include.includes('~DEFAULT_BRANCH'))) {
-                add({ repo, kind: 'note', message: `ruleset '${r.name}' also applies to ${branch}; left alone` });
-            }
-        }
-        const classic = await get<{ required_status_checks?: { checks?: { context: string }[] } }>('/repos/{owner}/{repo}/branches/{branch}/protection', { ...p, branch });
-        if (classic && checks.length) {
-            const dropped = (classic.required_status_checks?.checks ?? []).map(x => x.context).filter(x => !checks.includes(x));
-            add({
-                repo,
-                kind: 'remove',
-                message: `classic branch protection on ${branch}${dropped.length ? ` (its checks ${dropped.join(', ')} are not required any more)` : ''}`,
-                run: () => send('DELETE', '/repos/{owner}/{repo}/branches/{branch}/protection', { ...p, branch }),
-            });
-        }
+        await protectBranch(c, branch, branch === c.workflowsFrom ? c : await loadConsumer(repo, branch), rulesets);
     }
 
     if (tagged) await upsertRuleset(repo, rulesets, tagRuleset());
@@ -363,3 +406,4 @@ if (changes.length === 0) {
     for (const i of changes) await i.run?.();
     console.log(`${changes.length} change(s) made`);
 }
+if (base !== null && changes.length > 0) console.log(`merge #${checksFrom} right after this: other open PRs to ${base} report the new names only once updated`);

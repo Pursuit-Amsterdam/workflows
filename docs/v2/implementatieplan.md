@@ -1251,7 +1251,7 @@ export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; ch
 
 **Stappen:**
 
-- [ ] Stap 1: tests:
+- [x] Stap 1: tests:
 
   ```ts
   const produced = ['run-check-pr / pipeline', 'run-ci / pipeline'];
@@ -1268,12 +1268,12 @@ export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; ch
   assert.match(String(setupArgs(['a', '--aply'])), /unknown option --aply/);
   ```
 
-- [ ] Stap 2: beide testbestanden draaien → rood; functies schrijven → groen.
-- [ ] Stap 3: bewaar vóór de wijziging de dry run van vijf ingerichte repo's (een Vercel-, een Swarm- en een pakketrepo, een banner-repo en `workflows-example`), elk in een eigen proces naast elkaar.
-- [ ] Stap 4: `setup-consumer.ts` gebruikt beide functies. `existing` is wat nu verplicht is in de ruleset `protect <branch> (checks, no bypass)` en in de klassieke protectie van die branch. Elke `kept` geeft een `note` (`main: own check 'infra' stays required`), elke `dropped` ook (`main: check 'web-ci / pipeline' is no longer required: no job produces it`).
-- [ ] Stap 5: `--checks-from <nr>`: lees de PR, neem de checknamen van zijn head, en wijzig alleen de rulesets en de klassieke protectie van zijn doelbranch. De rest van de inrichting blijft buiten beeld. Afsluiten met code 2 en uitleg als de PR niet open is, uit een fork komt, of naar een andere branch gaat dan de default branch, `develop` of `acceptance`. De laatste regel zegt: `merge #<nr> right after this: other open PRs to <branch> report the new names only once updated`.
-- [ ] Stap 6: dezelfde vijf dry runs → gelijk aan stap 3. Een dry run met `--checks-from` op een open PR van `workflows-example` noemt alleen de doelbranch.
-- [ ] Stap 7: docs bij; `pnpm check` groen; commit `feat(setup-consumer): keep own required checks, and take check names from a PR`; PR A.
+- [x] Stap 2: beide testbestanden draaien → rood; functies schrijven → groen.
+- [x] Stap 3: bewaar vóór de wijziging de dry run van vijf ingerichte repo's (een Vercel-, een Swarm- en een pakketrepo, een banner-repo en `workflows-example`), elk in een eigen proces naast elkaar.
+- [x] Stap 4: `setup-consumer.ts` gebruikt beide functies. `existing` is wat nu verplicht is in de ruleset `protect <branch> (checks, no bypass)` en in de klassieke protectie van die branch. Elke `kept` geeft een `note` (`main: own check 'infra' stays required`), elke `dropped` ook (`main: check 'web-ci / pipeline' is no longer required: no job produces it`).
+- [x] Stap 5: `--checks-from <nr>`: lees de PR, neem de checknamen van zijn head, en wijzig alleen de rulesets en de klassieke protectie van zijn doelbranch. De rest van de inrichting blijft buiten beeld. Afsluiten met code 2 en uitleg als de PR niet open is, uit een fork komt, of naar een andere branch gaat dan de default branch, `develop` of `acceptance`. De laatste regel zegt: `merge #<nr> right after this: other open PRs to <branch> report the new names only once updated`.
+- [x] Stap 6: dezelfde vijf dry runs → gelijk aan stap 3. Een dry run met `--checks-from` op een open PR van `workflows-example` noemt alleen de doelbranch. Uitkomst: de vijf dry runs zijn gelijk. `workflows-example` heeft geen open PR; op een open PR van twee andere repo's zegt `--checks-from` terecht `no changes`. Geen repo heeft nu een eigen verplichte check of een PR die een check hernoemt, dus dat staat in `tests/setup-consumer.test.ts`: het hele script, met `--apply`, tegen een nagebootste GitHub (`tests/github-fake.ts`). Alle vier de tests zijn rood met het oude script.
+- [x] Stap 7: docs bij; `pnpm check` groen; commit `feat(setup-consumer): keep own required checks, and take check names from a PR`; PR A.
 
 ### Task 37: de plugin en de skill
 

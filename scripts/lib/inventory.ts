@@ -71,3 +71,14 @@ export function ownFiles(paths: string[]): string[] {
         .flatMap(p => ACTION.exec(p)?.[0] ?? ROOT_FOLDER.exec(p)?.[0] ?? (TASK_FILE.test(p) || SCRIPT.test(p) ? p : []));
     return [...new Set(found)].sort();
 }
+
+/**
+ * The checks to require on a branch: what the calls to this repo produce, and
+ * every own check that is required already (`kept`). `dropped` is required now
+ * but no job produces it any more, so it would block every PR.
+ */
+export function requiredChecks(produced: string[], existing: string[], own: OwnJob[]): { required: string[]; kept: string[]; dropped: string[] } {
+    const others = [...new Set(existing)].filter(x => !produced.includes(x)).sort();
+    const kept = others.filter(x => own.some(j => producesCheck(j, x)));
+    return { required: [...produced, ...kept].sort(), kept, dropped: others.filter(x => !kept.includes(x)) };
+}
