@@ -1310,7 +1310,8 @@ Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebbe
 - [x] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
 - [x] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
 - [x] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails. Uitkomst: alle drie goed in de eerste ronde, dus niets bijgesteld.
-- [ ] Stap 5: PR B. Na de merge koppelt Bas de skill volgens de README; `/pursuit-workflows` verschijnt in een ander project.
+- [x] Stap 4b: na de review van PR B zijn de state-check, de mergevolgorde, de losse actions en het opzetten naast eigen CI aangepast. Twee extra proeven daarop: een repo met eigen CI zonder aanroep, en een gewone v1-repo zonder `develop`. Allebei goed. De tweede vond dat `consumer:setup --apply` bij een v1-repo het enige `CUSTOM_GITHUB_TOKEN` verwijderde; opgelost in dezelfde PR.
+- [ ] Stap 5: PR B (#184, klaar voor review). Na de merge koppelt Bas de skill volgens de README; `/pursuit-workflows` verschijnt in een ander project.
 
 ### Task 39: `consumer:migrate` weg
 
