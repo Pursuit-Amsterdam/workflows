@@ -3,7 +3,7 @@
 // local `gh` login.
 import { execFileSync } from 'node:child_process';
 import { Octokit } from '@octokit/rest';
-import { retrying } from './retry.ts';
+import { rateLimited, retrying } from './retry.ts';
 
 export const ORG = 'Pursuit-Amsterdam';
 
@@ -38,21 +38,24 @@ octokit.hook.before('request', options => {
 // tried again; a write is not, so it never happens twice.
 octokit.hook.wrap('request', (request, options) => (options.method === 'GET' ? retrying(async () => request(options)) : request(options)));
 
-function status(err: unknown): number | undefined {
-    return typeof err === 'object' && err !== null && 'status' in err ? Number(err.status) : undefined;
+/** Whether GitHub says that something does not exist, or that this token may not see it (404, 403). */
+function notVisible(err: unknown): boolean {
+    if (rateLimited(err)) throw new Error("GitHub's rate limit is used up (at most an hour): run this again later", { cause: err });
+    const status = typeof err === 'object' && err !== null && 'status' in err ? Number(err.status) : undefined;
+    return status === 404 || status === 403;
 }
 
 /**
  * GET a route; null when it does not exist or this token may not see it
- * (404, 403). Any other error is thrown: an audit must not read a failure as
- * "not configured".
+ * (404, 403). Any other error is thrown, a used-up rate limit too (also a 403):
+ * an audit must not read a failure as "not configured".
  */
 export async function get<T>(route: string, params: Record<string, unknown> = {}): Promise<T | null> {
     try {
         const res = await octokit.request(`GET ${route}`, params);
         return res.data as T;
     } catch (err) {
-        if (status(err) === 404 || status(err) === 403) return null;
+        if (notVisible(err)) return null;
         throw err;
     }
 }
@@ -62,7 +65,7 @@ export async function list<T>(route: string, params: Record<string, unknown> = {
     try {
         return (await octokit.paginate(`GET ${route}`, { per_page: 100, ...params })) as T[];
     } catch (err) {
-        if (status(err) === 404 || status(err) === 403) return [];
+        if (notVisible(err)) return [];
         throw err;
     }
 }

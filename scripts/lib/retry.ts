@@ -13,6 +13,17 @@ export function transient(err: unknown): boolean {
     return status === undefined || status >= 500;
 }
 
+/**
+ * Refused for the number of calls, not for a lack of rights: GitHub answers both
+ * with a 403. `x-ratelimit-remaining: 0` alone does not tell them apart, since the
+ * last call of the hour can be a real answer.
+ */
+export function rateLimited(err: unknown): boolean {
+    const { status, message, response } = (typeof err === 'object' && err !== null ? err : {}) as { status?: unknown; message?: unknown; response?: { headers?: Record<string, unknown> } };
+    if (Number(status) === 429) return true;
+    return Number(status) === 403 && (/rate limit/i.test(String(message)) || response?.headers?.['retry-after'] !== undefined);
+}
+
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 /** `fn`, tried again after a transient failure: `attempts` in all, waiting 1 s, 2 s, ... in between. */
