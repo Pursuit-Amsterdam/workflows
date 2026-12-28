@@ -1,5 +1,5 @@
 // setup-consumer as a whole, against a fake GitHub (github-fake.ts): which
-// checks a branch requires afterwards. Run: node --test tests/setup-consumer.test.ts
+// checks a branch requires afterwards, and whether the package token goes. Run: node --test tests/setup-consumer.test.ts
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -43,6 +43,8 @@ interface Setup {
     pr?: Record<string, unknown>;
     /** A ruleset is in the list, but its detail cannot be read. */
     hiddenRulesets?: boolean;
+    /** The environments that have CUSTOM_GITHUB_TOKEN, next to the repo secret. */
+    tokenOn?: string[];
 }
 interface Outcome {
     status: number | null;
@@ -67,6 +69,13 @@ function run(args: string[], s: Setup): Outcome {
         ...Object.fromEntries(
             Object.entries(s.classic ?? {}).map(([branch, contexts]) => [`${REPO}/branches/${branch}/protection`, { required_status_checks: { checks: contexts.map(context => ({ context })) } }]),
         ),
+        ...(s.tokenOn
+            ? {
+                  [`${REPO}/actions/secrets`]: { secrets: [{ name: 'CUSTOM_GITHUB_TOKEN' }] },
+                  [`${REPO}/environments`]: { environments: s.tokenOn.map(name => ({ name, deployment_branch_policy: null })) },
+                  ...Object.fromEntries(s.tokenOn.map(e => [`${REPO}/environments/${e}/secrets`, { secrets: [{ name: 'CUSTOM_GITHUB_TOKEN' }] }])),
+              }
+            : {}),
         ...(s.pr ? { [`${REPO}/pulls/7`]: { state: 'open', mergeable: true, head: { ref: 'feature/v2', repo: { full_name: 'Pursuit-Amsterdam/app' } }, base: { ref: 'develop' }, ...s.pr } } : {}),
     };
     const workflows = Object.fromEntries(Object.entries(s.files).map(([ref, files]) => [`app@${ref}`, files]));
@@ -196,4 +205,29 @@ test('--checks-from: a PR it cannot use changes nothing', () => {
         assert.match(r.out, new RegExp(what));
         assert.doesNotMatch(r.out, /right after this/);
     }
+});
+
+// --- the repo secret CUSTOM_GITHUB_TOKEN: its value cannot be read back --------
+
+const withToken = (workflow: string): string => `on: pull_request\njobs:\n    run-ci:\n        uses: ${W}/${workflow}\n        with:\n            use-custom-token: true\n        secrets: inherit\n`;
+const removed = (o: Outcome): boolean => o.writes.some(w => w.startsWith('WRITE DELETE') && w.includes('/actions/secrets/CUSTOM_GITHUB_TOKEN'));
+
+test('the repo token goes once the environments have it', () => {
+    assert.equal(removed(run(['app', '--apply'], { files: { main: { 'ci.yml': withToken('ci.yml@v2') } }, tokenOn: ['integration'] })), true);
+});
+
+test('the repo token stays while a call is on v1: that job reads no environment', () => {
+    const r = run(['app', '--apply'], { files: { main: { 'web-ci.yml': withToken('web-ci.yml@main') } }, tokenOn: ['integration'] });
+    assert.equal(removed(r), false, r.out);
+    assert.match(r.out, /note +the repo secret CUSTOM_GITHUB_TOKEN stays: .*v1/);
+});
+
+test('the repo token stays while only develop is still on v1', () => {
+    const r = run(['app', '--apply'], { files: { main: { 'ci.yml': withToken('ci.yml@v2') }, develop: { 'web-ci.yml': withToken('web-ci.yml@main') } }, tokenOn: ['integration'] });
+    assert.equal(removed(r), false, r.out);
+});
+
+test('the repo token stays when a workflow file cannot be read', () => {
+    const r = run(['app', '--apply'], { files: { main: { 'ci.yml': withToken('ci.yml@v2'), 'other.yml': BROKEN } }, tokenOn: ['integration'] });
+    assert.equal(removed(r), false, r.out);
 });

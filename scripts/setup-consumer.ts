@@ -31,7 +31,7 @@ import { ORG, get, list, octokit, readFile } from './lib/github.ts';
 import { optionalJobs, ownJobs, requiredChecks } from './lib/inventory.ts';
 import { codeownersFinding, covers, describe, normalize, reviewRuleset, tagRuleset, type Desired, type Ruleset } from './lib/protection.ts';
 import { pullRequestProblem, setupArgs, type PullRequest } from './lib/setup-args.ts';
-import { dependabotNeedsToken, readsTokenDirectly, tokenEnvironments } from './lib/token.ts';
+import { dependabotNeedsToken, needsRepoToken, tokenEnvironments } from './lib/token.ts';
 
 const ACTIONS_APP_ID = 15368; // GitHub Actions; required checks are pinned to it
 
@@ -276,7 +276,8 @@ async function names(route: string, params: Record<string, unknown>, key: 'varia
     return ((await get<Record<string, { name: string }[]>>(route, { ...params, per_page: 100 }))?.[key] ?? []).map(x => x.name);
 }
 
-async function todos(c: Consumer, envs: Map<string, EnvRef>, existingEnvs: Environment[]): Promise<void> {
+/** `perBranch`: the workflows on each protected branch, for what must hold on all of them. */
+async function todos(c: Consumer, perBranch: Consumer[], envs: Map<string, EnvRef>, existingEnvs: Environment[]): Promise<void> {
     const { repo } = c;
     const p = { owner: ORG, repo };
     const repoSecrets = await names('/repos/{owner}/{repo}/actions/secrets', p, 'secrets');
@@ -304,12 +305,12 @@ async function todos(c: Consumer, envs: Map<string, EnvRef>, existingEnvs: Envir
         const missing = ['VERCEL_ORG_ID', 'VERCEL_PROJECT_ID'].filter(s => !repoSecrets.includes(s));
         if (missing.length) add({ repo, kind: 'todo', message: `set repo secrets ${missing.join(', ')} (or at org level, invisible here)` });
     }
-    await packageToken(c, envs, existingEnvs, repoSecrets);
+    await packageToken(c, perBranch, envs, existingEnvs, repoSecrets);
 }
 
 // The shared package PAT: on each environment whose jobs read it (lib/token.ts),
 // and as a Dependabot secret. The value is in 1Password; see the standard.
-async function packageToken(c: Consumer, envs: Map<string, EnvRef>, existingEnvs: Environment[], repoSecrets: string[]): Promise<void> {
+async function packageToken(c: Consumer, perBranch: Consumer[], envs: Map<string, EnvRef>, existingEnvs: Environment[], repoSecrets: string[]): Promise<void> {
     const { repo } = c;
     const p = { owner: ORG, repo };
     let missing = 0;
@@ -324,8 +325,11 @@ async function packageToken(c: Consumer, envs: Map<string, EnvRef>, existingEnvs
         add({ repo, kind: 'todo', message: `${ref.name}: set secret CUSTOM_GITHUB_TOKEN (use-custom-token)` });
     }
     if (repoSecrets.includes('CUSTOM_GITHUB_TOKEN')) {
-        // A repo secret is the fallback for every job: remove it only once nothing leans on it.
-        if (readsTokenDirectly(c.workflows)) add({ repo, kind: 'note', message: 'a workflow reads secrets.CUSTOM_GITHUB_TOKEN itself: the repo secret stays' });
+        // A repo secret is the fallback for every job, and its value cannot be read back:
+        // remove it only once nothing leans on it, on any protected branch.
+        const stays = 'the repo secret CUSTOM_GITHUB_TOKEN stays';
+        if (perBranch.some(b => needsRepoToken(b.workflows))) add({ repo, kind: 'note', message: `${stays}: a job of the repo itself or a call to v1 reads it` });
+        else if (perBranch.some(b => b.unreadable.length > 0)) add({ repo, kind: 'note', message: `${stays}: a workflow file that cannot be read may need it` });
         else if (missing > 0) add({ repo, kind: 'note', message: 'repo secret CUSTOM_GITHUB_TOKEN goes once the environments above have it' });
         else add({ repo, kind: 'remove', message: 'repo secret CUSTOM_GITHUB_TOKEN (the environments have it)', run: () => send('DELETE', '/repos/{owner}/{repo}/actions/secrets/{secret_name}', { ...p, secret_name: 'CUSTOM_GITHUB_TOKEN' }) });
     }
@@ -371,10 +375,13 @@ for (const repo of base === null ? repos : []) {
     // Only seniors create release tags, so only a senior deploys to production.
     // Also for a repo whose release publishes Pages: the tag is how it goes live.
     const tagged = wanted.has('production') || c.releases;
+    const perBranch: Consumer[] = [c];
     for (const branch of branches) {
         // The checks a PR to this branch gets come from the workflows on this branch:
         // during a migration develop runs v2 while the default branch still runs v1.
-        await protectBranch(c, branch, branch === c.workflowsFrom ? c : await loadConsumer(repo, branch), rulesets);
+        const onBranch: Consumer | null = branch === c.workflowsFrom ? c : await loadConsumer(repo, branch);
+        if (onBranch && onBranch !== c) perBranch.push(onBranch);
+        await protectBranch(c, branch, onBranch, rulesets);
     }
 
     if (tagged) await upsertRuleset(repo, rulesets, tagRuleset());
@@ -413,7 +420,7 @@ for (const repo of base === null ? repos : []) {
         }
     }
 
-    await todos(c, envs, existingEnvs);
+    await todos(c, perBranch, envs, existingEnvs);
 }
 
 const changes = items.filter(i => i.run);
