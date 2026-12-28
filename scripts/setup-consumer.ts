@@ -24,7 +24,7 @@
 // ruleset (lib/protection.ts): one review from anyone with write, admins may
 // skip it on a PR. Dependabot alerts go on (security updates stay off: Task 33).
 // A CODEOWNERS file is a todo: it asks its owners for a review
-// on every PR, and removing it takes a PR. Workflow files are migrate-consumer's job.
+// on every PR, and removing it takes a PR. Workflow files are for the skill /pursuit-workflows.
 // Needs a token with repo admin: the local `gh` login, or GH_TOKEN.
 import { loadConsumer, producedChecks, readCodeowners, usesOnePassword, type Consumer } from './lib/consumer.ts';
 import { ORG, get, list, octokit, readFile } from './lib/github.ts';

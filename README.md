@@ -14,7 +14,7 @@ Een repo krijgt drie aanroepende workflows en een vaste inrichting van GitHub. W
 | Je begint met | Doe dit |
 | --- | --- |
 | Een nieuw Next.js-project op Vercel | Begin vanaf [template-nextjs-vercel](https://github.com/Pursuit-Amsterdam/template-nextjs-vercel): de workflows staan er al in. |
-| Een bestaande repo op v1 | `pnpm consumer:migrate -- <repo>` herschrijft de workflows en opent draft-PR's. |
+| Een bestaande repo, op v1 of nog zonder deze workflows | Draai `/pursuit-workflows` in die repo ([de skill](#de-skill)). |
 | Elke repo, na de merge | `pnpm consumer:setup -- <repo> --apply` zet environments, rulesets en de tag-ruleset goed. |
 
 Wat een repo nodig heeft, van branchregels tot secrets per environment, staat in de [standaardinrichting](docs/v2/naslag/standaardinrichting.md).
@@ -203,7 +203,6 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 | `pnpm consumer:inventory [-- <repo> …]` | Toont per repo de eigen jobs en deploybestanden, en of een eigen job een verplichte check is. Staat hetzelfde in twee repo's, dan is het een kandidaat voor v2. Alleen lezen. |
 | `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een eigen check die al verplicht is, blijft verplicht. Een CODEOWNERS meldt het als `todo`. |
 | `pnpm consumer:setup -- <repo> --checks-from <PR-nummer> [--apply]` | Voor een PR die de job van een aanroep hernoemt, vlak vóór de merge. Zet de nieuwe checknamen op de doelbranch van die PR en laat de rest van de repo met rust. Hernoemt de PR een eigen verplichte check, dan meldt het dat als `todo`. |
-| `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
 | `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
 
 ## De skill
