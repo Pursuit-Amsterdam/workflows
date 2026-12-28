@@ -78,6 +78,25 @@ export async function readFile(repo: string, path: string, ref?: string): Promis
     });
 }
 
+/**
+ * The files directly in a folder on `ref`, with their text (null for one GitHub
+ * does not show as text); [] when there is no such folder. One request for all
+ * of them, where readFile takes one per file.
+ */
+export async function readFolder(repo: string, path: string, ref: string): Promise<{ name: string; text: string | null }[]> {
+    interface Folder {
+        repository: { object: { entries?: { name: string; type: string; object: { text?: string | null; isTruncated?: boolean } | null }[] } | null };
+    }
+    const query = `query ($owner: String!, $repo: String!, $folder: String!) {
+        repository(owner: $owner, name: $repo) {
+            object(expression: $folder) { ... on Tree { entries { name type object { ... on Blob { text isTruncated } } } } }
+        }
+    }`;
+    // A read, but over POST: the hook above does not try it again.
+    const data = await retrying(() => octokit.graphql<Folder>(query, { owner: ORG, repo, folder: `${ref}:${path}` }));
+    return (data.repository.object?.entries ?? []).filter(e => e.type === 'blob').map(e => ({ name: e.name, text: e.object?.isTruncated ? null : (e.object?.text ?? null) }));
+}
+
 export async function exists(repo: string, path: string): Promise<boolean> {
     return (await get(`/repos/{owner}/{repo}/contents/{path}`, { owner: ORG, repo, path })) !== null;
 }
