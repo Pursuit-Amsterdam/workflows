@@ -8,10 +8,11 @@ In `$WF`:
 
 ```bash
 pnpm consumer:inventory -- <repo>   # eigen jobs en deploybestanden, en of een job een verplichte check is
-pnpm consumer:inventory             # alle repo's, ongeveer een halve minuut: wie heeft hetzelfde?
+pnpm consumer:inventory > alle.txt  # alle repo's, ongeveer een halve minuut: wie heeft hetzelfde?
 pnpm consumer:audit -- <repo>       # alleen als admin: afwijkingen van de standaard
 ```
 
+- **Zoek daarna in `alle.txt`.** Een ronde over alle repo's kost ruim een tiende van je uurlimiet bij GitHub, dus draai hem één keer.
 - **`could not be read` onderaan?** Dan klopt het aantal repo's niet. Meestal is het de uurlimiet van GitHub: draai het later opnieuw, en gebruik het getal tot die tijd niet.
 - **Zegt de audit `on v1`, maar roept de repo alleen losse actions aan op `@main`?** Dan is er niets over te zetten: `setup-node-pnpm`, `run-docker-build-push` en `setup-version` zijn in v2 gelijk en mogen zo blijven.
 

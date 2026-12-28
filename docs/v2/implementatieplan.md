@@ -1296,6 +1296,7 @@ export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; ch
   - `every $WF path exists`: elk `$WF/<pad>` in de skill bestaat in deze repo.
   - `every script exists`: elk `pnpm consumer:…`, `vault:…` of `pr:…` staat in `package.json`.
   - `no copied workflow calls`: `uses: Pursuit-Amsterdam/workflows` komt in de skill niet voor; de inputs staan alleen in `$WF`.
+  - Na de review erbij: elke kop, tabelrij, optie en input die de skill noemt bestaat; en de twee scripts in `SKILL.md` ("Bepaal de stand" en "Controleer je aanroepen") draaien in de test in een verzonnen project.
 - [x] Stap 3: `node --test tests/skill.test.ts` → rood, `ENOENT … SKILL.md`.
 - [x] Stap 4: schrijf de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
 - [x] Stap 5: koppel de skill in een lege map (`.claude/skills/`) → `/pursuit-workflows` start.
