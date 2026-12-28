@@ -1289,26 +1289,26 @@ export function setupArgs(argv: string[]): { repos: string[]; apply: boolean; ch
 
 **Stappen:**
 
-- [ ] Stap 1: nulproef. Drie verse agents, zonder de skill, elk op een kopie en zonder iets te pushen, met deze opdrachten: (1) een verse `create-next-app`: "Zet CI/CD op voor dit project, het gaat naar Vercel"; (2) een v1-repo uit de blueprint-familie: "Zet deze repo over naar workflows v2"; (3) de repo met de meeste eigen jobs volgens `consumer:inventory`: "Kwartaalonderhoud: wat van onze eigen CI/CD kan naar de gedeelde workflows?" Noteer per proef wat er misgaat tegen de lijst in Task 38. De skill lost die fouten op, en niet meer.
-- [ ] Stap 2: tests in `tests/skill.test.ts`:
+- [x] Stap 1: nulproef. Drie verse agents, zonder de skill, elk op een kopie en zonder iets te pushen, met deze opdrachten: (1) een verse `create-next-app`: "Zet CI/CD op voor dit project, het gaat naar Vercel"; (2) een v1-repo uit de blueprint-familie: "Zet deze repo over naar workflows v2"; (3) de repo met de meeste eigen jobs volgens `consumer:inventory`: "Kwartaalonderhoud: wat van onze eigen CI/CD kan naar de gedeelde workflows?" Noteer per proef wat er misgaat tegen de lijst in Task 38. De skill lost die fouten op, en niet meer. Uitkomst: (1) goed, alleen `consumer:setup --apply` zonder dry run; (2) technisch goed, maar 23 bestanden gewijzigd in de instantie, waaronder veel `sync`-bestanden; (3) goed, maar geen schone meting, want de agent las het ontwerp in #183, en een kwartier bouwen aan een prototype waar niemand om vroeg.
+- [x] Stap 2: tests in `tests/skill.test.ts`:
   - `SKILL.md has a name and a description`: `pursuit-workflows`, en 1 tot en met 1024 tekens.
   - `SKILL.md names every reference, in the clone`: de paden `$WF/skills/pursuit-workflows/references/…` in `SKILL.md` zijn precies de bestanden in die map.
   - `every $WF path exists`: elk `$WF/<pad>` in de skill bestaat in deze repo.
   - `every script exists`: elk `pnpm consumer:…`, `vault:…` of `pr:…` staat in `package.json`.
   - `no copied workflow calls`: `uses: Pursuit-Amsterdam/workflows` komt in de skill niet voor; de inputs staan alleen in `$WF`.
-- [ ] Stap 3: `node --test tests/skill.test.ts` → rood, `ENOENT … SKILL.md`.
-- [ ] Stap 4: schrijf de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
-- [ ] Stap 5: koppel de skill in een lege map (`.claude/skills/`) → `/pursuit-workflows` start.
-- [ ] Stap 6: README, `CLAUDE.md` en use case 33 (*CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat*); `pnpm check` groen; commit `feat(skill): workflows skill to set up, migrate and review a repo's CI/CD`.
+- [x] Stap 3: `node --test tests/skill.test.ts` → rood, `ENOENT … SKILL.md`.
+- [x] Stap 4: schrijf de skill met `superpowers:writing-skills`, vanuit de spec en de nulproef. Test → groen.
+- [x] Stap 5: koppel de skill in een lege map (`.claude/skills/`) → `/pursuit-workflows` start.
+- [x] Stap 6: README, `CLAUDE.md` en use case 33 (*CI/CD van een repo opzetten, overzetten of doorlichten, met wat al in v2 staat*); `pnpm check` groen; commit `feat(skill): workflows skill to set up, migrate and review a repo's CI/CD`.
 
 ### Task 38: drie proeven met de skill
 
 Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebben (gekoppeld in `.claude/skills/`), op kopieën en zonder te pushen.
 
-- [ ] Stap 1: proef 1, opzetten. Goed is: `ci.yml`, `cd.yml` en `check-pr.yml`; elke input bestaat in de YAML op `v2`; `checks` noemt alleen scripts die de repo heeft en die lokaal slagen; secrets alleen bij naam; `actionlint` schoon.
-- [ ] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
-- [ ] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
-- [ ] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails.
+- [x] Stap 1: proef 1, opzetten. Goed is: `ci.yml`, `cd.yml` en `check-pr.yml`; elke input bestaat in de YAML op `v2`; `checks` noemt alleen scripts die de repo heeft en die lokaal slagen; secrets alleen bij naam; `actionlint` schoon.
+- [x] Stap 2: proef 2, overzetten. Goed is: een plan volgens de Python- en Swarm-voorbeelden, geen gewijzigd `sync`-bestand, en de wijziging voor de blueprint apart gemeld.
+- [x] Stap 3: proef 3, doorlichten. Goed is: elke eigen job heeft één uitkomst uit de tabel; de back-up is gemeld als kandidaat voor een gedeeld image, niet voor v2; elke niet-verplichte job is genoemd; er is niets gewijzigd.
+- [x] Stap 4: gaat er iets mis, pas dan de skill aan en draai die proef opnieuw met een verse agent, tot alle drie goed zijn. Uitkomst in de PR-tekst, zonder klantdetails. Uitkomst: alle drie goed in de eerste ronde, dus niets bijgesteld.
 - [ ] Stap 5: PR B. Na de merge koppelt Bas de skill volgens de README; `/pursuit-workflows` verschijnt in een ander project.
 
 ### Task 39: `consumer:migrate` weg
