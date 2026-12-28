@@ -12,6 +12,9 @@ pnpm consumer:inventory             # alle repo's, ongeveer een halve minuut: wi
 pnpm consumer:audit -- <repo>       # alleen als admin: afwijkingen van de standaard
 ```
 
+- **`could not be read` onderaan?** Dan klopt het aantal repo's niet. Meestal is het de uurlimiet van GitHub: draai het later opnieuw, en gebruik het getal tot die tijd niet.
+- **Zegt de audit `on v1`, maar roept de repo alleen losse actions aan op `@main`?** Dan is er niets over te zetten: `setup-node-pnpm`, `run-docker-build-push` en `setup-version` zijn in v2 gelijk en mogen zo blijven.
+
 Lees ook de handmatige stappen in README en runbooks. `consumer:inventory` herkent bestanden op hun pad; zoek zelf naar wat er nog meer deployt of bewaakt.
 
 ## 2. Beoordeel elk onderdeel op wat het doet, niet op de naam

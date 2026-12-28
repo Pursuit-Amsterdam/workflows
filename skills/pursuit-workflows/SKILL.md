@@ -20,6 +20,8 @@ git clone --quiet --depth 1 --branch v2 https://github.com/Pursuit-Amsterdam/wor
 
 Hieronder is `$WF` dat pad. Een nieuw commando kent de variabele niet meer: vul het pad in.
 
+Meldt `diff -q "$WF/skills/pursuit-workflows/SKILL.md" "${CLAUDE_SKILL_DIR}/SKILL.md"` een verschil? Dan is deze tekst verouderd: lees de versie in `$WF` en volg die.
+
 - **Inputs** staan bovenin `$WF/.github/workflows/<naam>.yml`. Neem ze daaruit over, niet uit een andere repo of uit je geheugen.
 - **De standaard**: `$WF/docs/v2/naslag/standaardinrichting.md`. **Welke workflow doet wat**: `$WF/README.md`.
 - **Scripts** draaien in `$WF`, onder de Node uit `$WF/.nvmrc`, na `pnpm install --frozen-lockfile`.
@@ -42,31 +44,44 @@ Vaak valt `.github/**` onder `SYNC`. Dan lever je een plan op, geen branch met w
 ## 3. Bepaal de stand
 
 ```bash
-for b in main develop; do git grep -nE 'Pursuit-Amsterdam/workflows/[^ ]+@' "origin/$b" -- .github; done
+git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
+for b in main develop; do
+  git rev-parse -q --verify "origin/$b" >/dev/null || { echo "$b: bestaat niet"; continue; }
+  git grep -nE 'Pursuit-Amsterdam/workflows/[^ ]+@' "origin/$b" -- ':(top).github' || echo "$b: geen aanroep"
+done
 ```
 
-Zonder remote: `HEAD` in plaats van `origin/$b`.
+- `main: bestaat niet`? Vul de default branch in: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`.
+- Geen remote? Zoek in `HEAD`, en zeg dat in het verslag.
 
 | Gevonden, op een van beide branches | Stand | Lees alleen |
 | --- | --- | --- |
 | Geen aanroep | **opzetten** | `$WF/skills/pursuit-workflows/references/opzetten.md` |
 | Een `.github/workflows/….yml@main` | **overzetten** | `$WF/skills/pursuit-workflows/references/overzetten.md` |
-| Alleen `@v2`, of alleen losse actions op `@main` | **doorlichten** | `$WF/skills/pursuit-workflows/references/doorlichten.md` |
+| Wel een aanroep, maar geen workflow op `@main` | **doorlichten** | `$WF/skills/pursuit-workflows/references/doorlichten.md` |
 
 - Staat er bovenaan een workflow `# Stays on v1: <reason> (<yyyy-mm>)`? Vraag alleen of die reden nog klopt.
 - Is de vraag wat er *kan*, of kom je uit `kwartaalonderhoud`? Dan wijzig je niets. Bij **opzetten** en **overzetten** meld je dan alleen de stand: dat is een eigen taak.
 
 ## 4. Controleer je aanroepen
 
-`actionlint` kent de inputs van v2 pas als de aanroep lokaal is. Dit vindt een input die niet bestaat, een verplichte die ontbreekt en een fout type:
+`actionlint` kent de inputs van v2 pas als de aanroep lokaal is. Draai dit in de hoofdmap van de repo:
 
 ```bash
-CHECK="$(mktemp -d)" && cp -R "$WF/.github" "$CHECK/" && git -C "$CHECK" init -q
-for f in .github/workflows/*.yml; do
-  sed 's#Pursuit-Amsterdam/workflows/\(.*\)@v2#./\1#' "$f" > "$CHECK/.github/workflows/caller-$(basename "$f")"
+CHECK="$(mktemp -d)" && git -C "$CHECK" init -q && cp -R .github "$CHECK/" && mkdir -p "$CHECK/.github/actions"
+[ -f .github/actionlint.yaml ] || cp "$WF/.github/actionlint.yaml" "$CHECK/.github/"
+for kind in workflows actions; do
+  for f in "$WF/.github/$kind"/*; do cp -R "$f" "$CHECK/.github/$kind/v2-$(basename "$f")"; done
 done
-(cd "$CHECK" && actionlint -shellcheck= .github/workflows/caller-*.yml)
+(
+  cd "$CHECK" || exit
+  find .github/workflows -name '*.y*ml' ! -name 'v2-*' -exec perl -pi -e 's#Pursuit-Amsterdam/workflows/\.github/(workflows|actions)/([^@\s]+)\@v2#./.github/$1/v2-$2#' {} +
+  find .github/workflows -name '*.y*ml' ! -name 'v2-*' -exec actionlint -shellcheck= {} +
+)
 ```
+
+- Geen uitvoer is goed. Het vindt een input die niet bestaat en een verplichte die ontbreekt.
+- Het ziet niet of een naam in `checks` een script is, en of een secret of variabele bestaat. Controleer dat zelf.
 
 ## Grenzen
 

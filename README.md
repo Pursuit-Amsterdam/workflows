@@ -213,12 +213,14 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 1. Koppel hem één keer, vanuit een checkout van deze repo:
 
    ```bash
-   ln -s "$PWD/skills/pursuit-workflows" ~/.claude/skills/pursuit-workflows
+   mkdir -p ~/.claude/skills
+   ln -sfn "$PWD/skills/pursuit-workflows" ~/.claude/skills/pursuit-workflows
    ```
 
 2. Open een project en typ `/pursuit-workflows`, of vraag gewoon "zet CI/CD op" of "wat kan er naar de gedeelde workflows?".
 
-Bijwerken hoeft niet: de skill leest zijn instructies, de inputs en de standaard bij elk gebruik vers van `v2`.
+- **Bijwerken hoeft niet.** De skill leest de inputs, de standaard en zijn eigen instructies bij elk gebruik vers van `v2`.
+- **Laat de checkout staan.** De koppeling wijst ernaar: op een branch zonder `skills/`, zoals `main`, is de skill weg.
 
 Mergen, releasen en deployen doet hij niet. Instellingen op GitHub wijzigt hij pas na je akkoord op de dry run.
 
