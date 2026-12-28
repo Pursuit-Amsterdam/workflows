@@ -91,7 +91,7 @@ for (const repo of repos) {
     // every gap would only bury the findings of the repos already on v2.
     const onMain = c.workflows.filter(w => new RegExp(`${ORG}/workflows/\\.github/(workflows|actions)/[^@\\s]*@main`).test(w.text));
     if (onMain.length > 0 && !/@v2\b/.test(c.all)) {
-        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with \`pnpm consumer:migrate -- ${repo}\``);
+        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with the skill /pursuit-workflows`);
         continue;
     }
 

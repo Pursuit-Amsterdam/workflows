@@ -39,7 +39,7 @@ De v1-aanroep is de bron. Lees eerst `SKILL.md`, en daarna het voorbeeld dat pas
 | Een deployjob per environment | één `gate` en één `deploy` |
 | Start op `push` of op een tag | staging na groene CI op `develop`; productie bij een **gepubliceerde GitHub Release**. Alleen een tag pushen doet niets meer: meld dat. |
 | Staging zonder `develop` | `branch-targets: ""` en geen `workflow_run`. Meld dat staging vervalt. Wil het project staging: eerst een branch `develop` en in Vercel de custom environment `staging`, dan `branch-targets: develop=staging` en `workflow_run` op `develop`. |
-| `onepassword_vault` en `onepassword_item` | variabelen `OP_VAULT` en `OP_ITEM` op de environment. Staat er al een andere waarde, dan overschrijf je die niet: meld het verschil. |
+| `onepassword_vault` en `onepassword_item` | variabelen `OP_VAULT` en `OP_ITEM` op de environment, **gezet vóór de merge**: zonder `OP_ITEM` deployt v2 zonder die waarden, en zonder foutmelding. Staat er al een andere waarde, dan overschrijf je die niet: meld het verschil. |
 | `ssh-host`, `ssh-user` (vm-cd) | variabelen `VM_SSH_HOST` en `VM_SSH_USER` op de environment |
 | `stack-name` (vm-cd) | geef de naam mee die nu draait. Zonder input wordt het `<repo>-<environment>`, en dan start er een tweede stack naast de eerste. |
 | `codegen_command: pnpm run x` | `codegen: x`. CD draait daarna `typecheck`: dat script moet bestaan. |

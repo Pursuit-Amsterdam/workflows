@@ -40,7 +40,7 @@ export interface Consumer {
     acceptance: boolean;
 }
 
-export async function branchExists(repo: string, branch: string): Promise<boolean> {
+async function branchExists(repo: string, branch: string): Promise<boolean> {
     return (await get(`/repos/{owner}/{repo}/branches/{branch}`, { owner: ORG, repo, branch })) !== null;
 }
 
