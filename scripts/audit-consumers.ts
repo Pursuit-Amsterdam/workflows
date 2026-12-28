@@ -18,7 +18,7 @@ import { CHECK_CALL, CI_CALL, loadConsumer, readCodeowners, usesOnePassword } fr
 import { alertFinding, credentiallessFindings, defaultRegistryFinding, hasDefaultRegistry, npmrcEnvAuthFinding, npmrcPaths, parseDependabot, probingUpdates, registryPathFindings, targetBranchFindings, usesPrivatePackages, type Dependabot } from './lib/dependabot.ts';
 import { ORG, exists, get, list, orgRepos, readFile } from './lib/github.ts';
 import { codeownersFinding, reviewFindings, tagFindings } from './lib/protection.ts';
-import { dependabotNeedsToken, readsTokenDirectly, tokenEnvironments } from './lib/token.ts';
+import { dependabotNeedsToken, needsRepoToken, tokenEnvironments } from './lib/token.ts';
 import { dispatchInputs, jobs, stringList, trigger, triggers, workflowBranchFinding } from './lib/workflow.ts';
 
 const ACTIONS_APP_ID = 15368; // GitHub Actions; required checks are pinned to it
@@ -91,7 +91,7 @@ for (const repo of repos) {
     // every gap would only bury the findings of the repos already on v2.
     const onMain = c.workflows.filter(w => new RegExp(`${ORG}/workflows/\\.github/(workflows|actions)/[^@\\s]*@main`).test(w.text));
     if (onMain.length > 0 && !/@v2\b/.test(c.all)) {
-        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with \`pnpm consumer:migrate -- ${repo}\``);
+        say(repo, 'version', `on v1 (${onMain.map(w => w.file).join(' ')}): migrate with the skill /pursuit-workflows`);
         continue;
     }
 
@@ -454,7 +454,7 @@ for (const repo of repos) {
         const envSecrets = await names(`/repos/{owner}/{repo}/environments/{environment_name}/secrets`, { ...p, environment_name: n }, 'secrets');
         if (!envSecrets.includes('CUSTOM_GITHUB_TOKEN')) say(repo, 'secrets', `${e}: CUSTOM_GITHUB_TOKEN not on the environment (use-custom-token)`);
     }
-    if (!readsTokenDirectly(c.workflows) && (await names(`/repos/{owner}/{repo}/actions/secrets`, p, 'secrets')).includes('CUSTOM_GITHUB_TOKEN')) {
+    if (!needsRepoToken(c.workflows) && (await names(`/repos/{owner}/{repo}/actions/secrets`, p, 'secrets')).includes('CUSTOM_GITHUB_TOKEN')) {
         say(repo, 'secrets', 'CUSTOM_GITHUB_TOKEN is a repo secret: no job needs it there; `pnpm consumer:setup` removes it once the environments have it');
     }
     if (all.includes('dependabot/*')) say(repo, 'dependabot', 'CI triggers on push to dependabot/*: same secrets as the PR run, only a duplicate run');

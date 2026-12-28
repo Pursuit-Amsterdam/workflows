@@ -1,6 +1,5 @@
 // What Dependabot needs to run, and to land its PRs where check-pr lets them in.
-// Pure: dependabot.yml and .npmrc text in, findings out; the audit and the
-// migration read the files.
+// Pure: dependabot.yml and .npmrc text in, findings out; the audit reads the files.
 //
 // - check-pr lets dependabot/* into develop, or into main when there is no develop.
 //   Dependabot opens its PRs against the default branch unless target-branch says
@@ -98,11 +97,6 @@ export function registryPathFindings(d: Dependabot): string[] {
         .map(r => `registry '${r.name}' (${r.url}) has a path: Dependabot then does not send its token for @pursuit-amsterdam/* but its own, which gets a 403 where the package does not grant this repo access: use url: ${PLAIN_GITHUB}`);
 }
 
-/** dependabot.yml with every GitHub Packages URL plain (no path); the rest of the text as it was. */
-export function withPlainGithubUrl(text: string): string {
-    return text.replace(/(^\s*url:\s*['"]?)https:\/\/npm\.pkg\.github\.com\/[^\s'"]+/gm, `$1${PLAIN_GITHUB}`);
-}
-
 /** An npm update that lists private registries (their URLs): without a default registry in .npmrc, Dependabot asks them first for every package. */
 export interface Probe {
     update: Update;
@@ -133,33 +127,12 @@ export function defaultRegistryFinding(p: Probe, directory: string, branch: stri
     return `${p.update.ecosystem} in ${directory}: ${where}, so Dependabot asks ${p.urls.join(', ')} first for every package, and GitHub Packages answers slowly, stale or with a 404, so the runs fail or time out: add registry=${DEFAULT_REGISTRY}`;
 }
 
-const HEADER = '# Default registry, spelled out for Dependabot: without it Dependabot asks\n# GitHub Packages first for every public package (see .github/dependabot.yml).\n';
-const SCOPE = '@pursuit-amsterdam:registry=https://npm.pkg.github.com';
-
-/** .npmrc with the default registry and the @pursuit-amsterdam registry added at the top; null when both are there. */
-export function npmrcWithRegistries(current: string | null): string | null {
-    const text = current ?? '';
-    const add = [...(hasDefaultRegistry(text) ? [] : [`${HEADER}registry=${DEFAULT_REGISTRY}`]), ...(/^\s*@pursuit-amsterdam:registry\s*=/m.test(text) ? [] : [SCOPE])];
-    if (add.length === 0) return null;
-    const rest = text.trim() === '' ? '' : `${text.replace(/\n*$/, '')}\n`;
-    return `${add.join('\n')}\n${rest}`;
-}
-
 const ENV_AUTH = /^\s*(\/\/[^\s:]+\/:_authToken\s*=\s*\$\{([^}]+)\})\s*$/m;
-const AUTH_NOTE = '# No _authToken here: CI adds its own (setup-node-pnpm), Dependabot uses the\n# registry in .github/dependabot.yml, and locally you put it in ~/.npmrc:\n#   //npm.pkg.github.com/:_authToken=<your token with read:packages>';
-
 /** The finding for an .npmrc auth line that reads an environment variable; null when there is none. */
 export function npmrcEnvAuthFinding(npmrc: string | null, path: string, branch: string): string | null {
     const m = npmrc === null ? null : ENV_AUTH.exec(npmrc);
     if (!m) return null;
     return `${path} on ${branch}: ${m[1]} reads ${m[2]}, which Dependabot does not have, so it sends an empty token and the private packages fail: remove the line (CI adds its own; locally, put the token in ~/.npmrc)`;
-}
-
-/** .npmrc as Dependabot needs it: both registries (npmrcWithRegistries), and no auth line that reads an environment variable; null when nothing changes. */
-export function npmrcForDependabot(current: string | null): string | null {
-    const registries = npmrcWithRegistries(current) ?? current ?? '';
-    const out = registries.replace(new RegExp(ENV_AUTH.source, 'gm'), AUTH_NOTE);
-    return out === (current ?? '') ? null : out;
 }
 
 /** Whether any of these package.json texts depends on a @pursuit-amsterdam package; invalid JSON counts as none. */

@@ -9,15 +9,12 @@ import {
     dependabotBase,
     hasDefaultRegistry,
     npmrcEnvAuthFinding,
-    npmrcForDependabot,
     npmrcPaths,
-    npmrcWithRegistries,
     parseDependabot,
     probingUpdates,
     registryPathFindings,
     targetBranchFindings,
     usesPrivatePackages,
-    withPlainGithubUrl,
 } from './dependabot.ts';
 
 const GITHUB = `
@@ -196,25 +193,6 @@ test('defaultRegistryFinding: names the file, the branch and the fix', () => {
     assert.match(defaultRegistryFinding(p, '/frontend', 'main', null), /^npm in \/frontend: no \.npmrc on main names a default registry, so Dependabot asks https:\/\/npm\.pkg\.github\.com first/);
 });
 
-test('npmrcWithRegistries: adds the default registry above the rest, keeps what is there', () => {
-    assert.equal(
-        npmrcWithRegistries('@pursuit-amsterdam:registry=https://npm.pkg.github.com\nalways-auth=true\n'),
-        '# Default registry, spelled out for Dependabot: without it Dependabot asks\n# GitHub Packages first for every public package (see .github/dependabot.yml).\nregistry=https://registry.npmjs.org/\n@pursuit-amsterdam:registry=https://npm.pkg.github.com\nalways-auth=true\n',
-    );
-});
-
-test('npmrcWithRegistries: a new file gets the default and the @pursuit-amsterdam registry', () => {
-    assert.equal(
-        npmrcWithRegistries(null),
-        '# Default registry, spelled out for Dependabot: without it Dependabot asks\n# GitHub Packages first for every public package (see .github/dependabot.yml).\nregistry=https://registry.npmjs.org/\n@pursuit-amsterdam:registry=https://npm.pkg.github.com\n',
-    );
-    assert.equal(npmrcWithRegistries('strict-peer-dependencies=true'), npmrcWithRegistries(null)!.replace(/\n$/, '\nstrict-peer-dependencies=true\n'));
-});
-
-test('npmrcWithRegistries: null when both registries are there', () => {
-    assert.equal(npmrcWithRegistries('registry=https://registry.npmjs.org/\n@pursuit-amsterdam:registry=https://npm.pkg.github.com\n'), null);
-});
-
 // A registry URL with a path (Task 33, step 5b): the requests for @pursuit-amsterdam/*
 // never match it, so Dependabot leaves the token unused and sends its own (403).
 const WITH_PATH = GITHUB.replace('url: https://npm.pkg.github.com', 'url: https://npm.pkg.github.com/Pursuit-Amsterdam');
@@ -229,11 +207,6 @@ test('registryPathFindings: not for the plain URL, with or without a slash, or a
     assert.deepEqual(registryPathFindings(parseDependabot(GITHUB + NPM_UPDATE())), []);
     assert.deepEqual(registryPathFindings(parseDependabot(GITHUB.replace('npm.pkg.github.com', 'npm.pkg.github.com/') + NPM_UPDATE())), []);
     assert.deepEqual(registryPathFindings(parseDependabot(GITHUB.replace('https://npm.pkg.github.com', 'https://registry.example.com/team') + NPM_UPDATE())), []);
-});
-
-test('withPlainGithubUrl: drops the path from a GitHub Packages URL, leaves the rest', () => {
-    assert.equal(withPlainGithubUrl(WITH_PATH + NPM_UPDATE()), GITHUB + NPM_UPDATE());
-    assert.equal(withPlainGithubUrl(GITHUB + NPM_UPDATE()), GITHUB + NPM_UPDATE());
 });
 
 // _authToken=${VAR} in .npmrc (pursuit-projects-dashboard): Dependabot has no such
@@ -251,14 +224,6 @@ test('npmrcEnvAuthFinding: nothing for no file, a comment, or no auth line', () 
     assert.equal(npmrcEnvAuthFinding(null, '.npmrc', 'main'), null);
     assert.equal(npmrcEnvAuthFinding(`# ${ENV_AUTH}\n`, '.npmrc', 'main'), null);
     assert.equal(npmrcEnvAuthFinding('registry=https://registry.npmjs.org/\n', '.npmrc', 'main'), null);
-});
-
-test('npmrcForDependabot: both registries, and the environment auth line replaced by a note', () => {
-    const out = npmrcForDependabot(`registry=https://registry.npmjs.org/\n@pursuit-amsterdam:registry=https://npm.pkg.github.com\n${ENV_AUTH}\n`)!;
-    assert.doesNotMatch(out, /^\/\/npm\.pkg\.github\.com\/:_authToken/m);
-    assert.match(out, /^@pursuit-amsterdam:registry=https:\/\/npm\.pkg\.github\.com\n# No _authToken here: CI adds its own \(setup-node-pnpm\)/m);
-    assert.equal(npmrcForDependabot('always-auth=true\n'), npmrcWithRegistries('always-auth=true\n'));
-    assert.equal(npmrcForDependabot('registry=https://registry.npmjs.org/\n@pursuit-amsterdam:registry=https://npm.pkg.github.com\n'), null);
 });
 
 // The audit asks for a GitHub Packages registry only where a package.json uses

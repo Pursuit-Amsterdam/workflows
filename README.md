@@ -14,7 +14,7 @@ Een repo krijgt drie aanroepende workflows en een vaste inrichting van GitHub. W
 | Je begint met | Doe dit |
 | --- | --- |
 | Een nieuw Next.js-project op Vercel | Begin vanaf [template-nextjs-vercel](https://github.com/Pursuit-Amsterdam/template-nextjs-vercel): de workflows staan er al in. |
-| Een bestaande repo op v1 | `pnpm consumer:migrate -- <repo>` herschrijft de workflows en opent draft-PR's. |
+| Een bestaande repo, op v1 of nog zonder deze workflows | Draai `/pursuit-workflows` in die repo ([de skill](#de-skill)). |
 | Elke repo, na de merge | `pnpm consumer:setup -- <repo> --apply` zet environments, rulesets en de tag-ruleset goed. |
 
 Wat een repo nodig heeft, van branchregels tot secrets per environment, staat in de [standaardinrichting](docs/v2/naslag/standaardinrichting.md).
@@ -106,6 +106,7 @@ Elke workflow is een `workflow_call`. Alle inputs, met hun standaardwaarde en ui
 | [cd-pages.yml](.github/workflows/cd-pages.yml) | Bouwt een statische site (standaard Storybook) en publiceert hem op GitHub Pages. |
 | [cd-packages.yml](.github/workflows/cd-packages.yml) | Publiceert de npm-pakketten van een repo naar GitHub Packages bij een release. |
 | [release-draft.yml](.github/workflows/release-draft.yml) | Zet na een merge in een pakketrepo een concept-release klaar met de versie uit `package.json`. |
+| [release-assets.yml](.github/workflows/release-assets.yml) | Maakt bij een gepubliceerde release bestanden met een script uit `package.json`, zoals PDF's, en hangt ze aan de release. |
 
 [self-ci.yml](.github/workflows/self-ci.yml) is de CI van deze repo zelf.
 
@@ -199,9 +200,28 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 | Script | Wat het doet |
 | --- | --- |
 | `pnpm consumer:audit [-- <repo> …]` | Controleert elke repo tegen de standaardinrichting. Alleen lezen. |
-| `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een CODEOWNERS meldt het als `todo`. |
-| `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
+| `pnpm consumer:inventory [-- <repo> …]` | Toont per repo de eigen jobs en deploybestanden, en of een eigen job een verplichte check is. Staat hetzelfde in twee repo's, dan is het een kandidaat voor v2. Alleen lezen. |
+| `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een eigen check die al verplicht is, blijft verplicht. Een CODEOWNERS meldt het als `todo`. |
+| `pnpm consumer:setup -- <repo> --checks-from <PR-nummer> [--apply]` | Voor een PR die de job van een aanroep hernoemt, vlak vóór de merge. Zet de nieuwe checknamen op de doelbranch van die PR en laat de rest van de repo met rust. Hernoemt de PR een eigen verplichte check, dan meldt het dat als `todo`. |
 | `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |
+
+## De skill
+
+`/pursuit-workflows` is een skill voor Claude Code. In elk project zet hij CI/CD op, zet hij een repo over van v1, of licht hij door wat van de eigen CI/CD naar v2 kan. De skill staat in [skills/pursuit-workflows](skills/pursuit-workflows/SKILL.md).
+
+1. Koppel hem één keer, vanuit een checkout van deze repo:
+
+   ```bash
+   mkdir -p ~/.claude/skills
+   ln -sfn "$PWD/skills/pursuit-workflows" ~/.claude/skills/pursuit-workflows
+   ```
+
+2. Open een project en typ `/pursuit-workflows`, of vraag gewoon "zet CI/CD op" of "wat kan er naar de gedeelde workflows?".
+
+- **Bijwerken hoeft niet.** De skill leest de inputs, de standaard en zijn eigen instructies bij elk gebruik vers van `v2`.
+- **Laat de checkout staan.** De koppeling wijst ernaar: op een branch zonder `skills/`, zoals `main`, is de skill weg.
+
+Mergen, releasen en deployen doet hij niet. Instellingen op GitHub wijzigt hij pas na je akkoord op de dry run.
 
 ## Aan deze repo werken
 

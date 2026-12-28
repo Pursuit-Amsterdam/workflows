@@ -58,7 +58,10 @@ inputs:
     required: false
     default: "DATABASE_URL"
   converge-timeout:
-    description: "Seconds to wait for all services to reach their desired replica count"
+    description: >
+      Seconds to wait for all services to reach their desired replica count
+      and finish their rolling update. A service that Swarm rolls back or
+      pauses during this deploy fails the step at once.
     required: false
     default: "180"
   pre-deploy:
@@ -184,6 +187,7 @@ runs:
         docker run --rm --pull=always ${entrypoint_args[@]+"${entrypoint_args[@]}"} ${env_args[@]+"${env_args[@]}"} "$MIGRATE_IMAGE" $MIGRATE_COMMAND
 
     - name: Deploy stack
+      id: deploy
       shell: bash
       env:
         STACK_FILE: ${{ inputs.stack-file }}
@@ -200,6 +204,22 @@ runs:
           stack_file_args+=(-c "$f")
         done
 
+        # One line per service of the stack, "name|state|started|message" of
+        # its last rolling update; only "name|" before its first update. A
+        # deploy that changes a service starts a new update, so a line that
+        # differs from the one before the deploy belongs to this deploy, and a
+        # rollback left by an earlier deploy is not read as this one's.
+        update_statuses() {
+          local ids
+          ids=$(docker stack services -q "$STACK_NAME" 2>/dev/null || true)
+          [[ -n "$ids" ]] || return 0
+          # shellcheck disable=SC2086 # one argument per service id
+          # `|| true`: a service pruned in between fails inspect, not the deploy.
+          docker service inspect $ids --format \
+            '{{.Spec.Name}}|{{with .UpdateStatus}}{{.State}}|{{.StartedAt}}|{{.Message}}{{end}}' || true
+        }
+        before=$(update_statuses)
+
         echo "Deploying stack '${STACK_NAME}' from ${STACK_FILE} to ${DOCKER_HOST}..."
         # --with-registry-auth ships the runner's GHCR login to the manager so nodes can pull.
         # --prune removes services no longer present in the stack file.
@@ -213,7 +233,28 @@ runs:
           pending=$(docker stack services "$STACK_NAME" --format '{{.Replicas}}' \
             | awk -F/ '{ if (($1+0) != ($2+0)) c++ } END { print c+0 }')
 
-          if [[ "$pending" -eq 0 ]]; then
+          # The updates this deploy started. The replica count alone can't
+          # tell a rolled-back service from an updated one: after a rollback
+          # the old image runs with every replica (failure_action: rollback in
+          # the stack file), and after a pause the update stops half-way
+          # (failure_action: pause, Swarm's default).
+          ours=$(grep -vxF -f <(printf '%s\n' "$before") <<<"$(update_statuses)" || true)
+          failed=$(awk -F'|' '$2 ~ /^(paused|rollback_started|rollback_paused|rollback_completed)$/' <<<"$ours")
+          updating=$(awk -F'|' '$2 == "updating"' <<<"$ours")
+
+          if [[ -n "$failed" ]]; then
+            echo "❌ Swarm rolled back or paused the update of a service:"
+            while IFS='|' read -r name state _ message; do
+              echo "  ${name}: ${state}: ${message}"
+            done <<<"$failed"
+            docker stack services "$STACK_NAME"
+            while IFS='|' read -r name _; do
+              docker service ps "$name" --no-trunc || true
+            done <<<"$failed"
+            exit 1
+          fi
+
+          if [[ "$pending" -eq 0 && -z "$updating" ]]; then
             echo "✅ All services converged."
             docker stack services "$STACK_NAME"
             exit 0

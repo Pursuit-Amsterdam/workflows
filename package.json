@@ -10,7 +10,7 @@
     "test": "node --test 'scripts/lib/*.test.ts' 'tests/*.test.ts'",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "consumer:audit": "node scripts/audit-consumers.ts",
-    "consumer:migrate": "node scripts/migrate-consumer.ts",
+    "consumer:inventory": "node scripts/inventory-consumers.ts",
     "consumer:setup": "node scripts/setup-consumer.ts",
     "pr:check": "bash check-pr.sh",
     "vault:review": "node scripts/review-vaults.ts"

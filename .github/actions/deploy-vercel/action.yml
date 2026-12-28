@@ -136,11 +136,14 @@ runs:
         done
 
     # A fixed version: @latest changes the CLI under every deploy, and Vercel
-    # ships a major most weeks.
+    # ships a major most weeks. The CLI also decides which Node versions a
+    # prebuilt deploy can run on: 26 since 65.1.0. It takes the newest version
+    # that the app's `engines` allows, so an open range (`>=24`) moves to a new
+    # major with the CLI.
     - name: Install Vercel CLI
       id: install
       shell: bash
-      run: npm install --global vercel@63.0.1
+      run: npm install --global vercel@68.9.0
 
     - name: Prepare package for runtime
       if: inputs.prepare-package == 'true'

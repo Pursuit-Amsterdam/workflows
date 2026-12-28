@@ -4,8 +4,6 @@
 // create release tags. No CODEOWNERS: GitHub asks the owners in it for a review
 // on every PR, and a team as owner means the whole team on every PR.
 
-export const SENIOR_TEAM = '@Pursuit-Amsterdam/senior-developers';
-
 /** Where GitHub looks for CODEOWNERS, in its order. */
 export const CODEOWNERS_PATHS = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'] as const;
 export type CodeownersPath = (typeof CODEOWNERS_PATHS)[number];
@@ -21,12 +19,6 @@ export function pickCodeowners(files: Record<CodeownersPath, string | null>): Co
         if (text !== null) return { path, text };
     }
     return null;
-}
-
-/** A line whose pattern matches every file: *, ** or /**. */
-export function isStarLine(line: string): boolean {
-    const [pattern] = line.replace(/#.*/, '').trim().split(/\s+/);
-    return pattern === '*' || pattern === '**' || pattern === '/**';
 }
 
 /** Every owner a rule line names, once, in order; comments left out. */

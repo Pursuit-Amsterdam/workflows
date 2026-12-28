@@ -1,7 +1,7 @@
 // What a consumer repo is: its workflow files, and what it calls from
 // Pursuit-Amsterdam/workflows. The audit and setup-consumer expect different
 // things of a repo depending on that.
-import { ORG, get, readFile } from './github.ts';
+import { ORG, get, readFile, readFolder } from './github.ts';
 import { gateBranchTargets } from './gate.ts';
 import { CODEOWNERS_PATHS, pickCodeowners, type Codeowners, type CodeownersPath } from './protection.ts';
 import { jobs, parseWorkflow, triggers, workflowBranch, type Workflow } from './workflow.ts';
@@ -40,26 +40,25 @@ export interface Consumer {
     acceptance: boolean;
 }
 
-export async function branchExists(repo: string, branch: string): Promise<boolean> {
+async function branchExists(repo: string, branch: string): Promise<boolean> {
     return (await get(`/repos/{owner}/{repo}/branches/{branch}`, { owner: ORG, repo, branch })) !== null;
 }
 
 type Read = Pick<Consumer, 'workflows' | 'unreadable' | 'all'>;
 
 async function readWorkflows(repo: string, ref: string): Promise<Read> {
-    const entries = (await get<{ name: string; type: string }[]>(`/repos/{owner}/{repo}/contents/{path}`, { owner: ORG, repo, path: '.github/workflows', ref })) ?? [];
     const workflows: Workflow[] = [];
     const unreadable: Consumer['unreadable'] = [];
-    for (const e of entries.filter(x => x.type === 'file' && /\.ya?ml$/.test(x.name))) {
-        const text = await readFile(repo, `.github/workflows/${e.name}`, ref);
+    for (const { name, text } of await readFolder(repo, '.github/workflows', ref)) {
+        if (!/\.ya?ml$/.test(name)) continue;
         if (text === null) {
-            unreadable.push({ file: e.name, reason: 'cannot read' });
+            unreadable.push({ file: name, reason: 'cannot read' });
             continue;
         }
         try {
-            workflows.push(parseWorkflow(e.name, text));
+            workflows.push(parseWorkflow(name, text));
         } catch {
-            unreadable.push({ file: e.name, reason: 'not valid YAML' });
+            unreadable.push({ file: name, reason: 'not valid YAML' });
         }
     }
     return { workflows, unreadable, all: workflows.map(w => w.text).join('\n') };
