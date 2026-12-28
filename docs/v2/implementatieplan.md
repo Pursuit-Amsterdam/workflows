@@ -1321,7 +1321,7 @@ Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebbe
 - [x] Stap 4: de v1-melding in de audit wordt `on v1 (<files>): migrate with the skill /pursuit-workflows`. Pas ook het commentaar in `setup-consumer.ts` aan, README (beide tabellen), `CLAUDE.md`, [migratievoorbeelden](naslag/migratievoorbeelden.md) en [uitrol in detail](naslag/uitrol-in-detail.md).
 - [ ] Stap 4b: het [automations-voorstel](voorstel-automations.md) noemt het script op `v2` niet. #179 voegt twee verwijzingen toe: pas ze daar aan, of na de merge van #179.
 - [x] Stap 5: `git grep -nE "consumer:migrate|migrate-consumer|lib/migrate" -- ':!docs/v2/implementatieplan.md' ':!docs/v2/voortgang.md' ':!docs/v2/voorstel-ci-cd-skill.md'` → niets. `pnpm check` groen. Een audit van één v1-repo toont de nieuwe melding.
-- [ ] Stap 6: regel in het logboek van [voortgang](voortgang.md); commit `chore!: drop consumer:migrate, the workflows skill does it`; PR C.
+- [x] Stap 6: regel in het logboek van [voortgang](voortgang.md); commit `chore!: drop consumer:migrate, the workflows skill does it`; PR C (#185).
 
 ### Task 40: koppelen aan `kwartaalonderhoud`
 
