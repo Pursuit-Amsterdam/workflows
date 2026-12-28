@@ -24,7 +24,7 @@ Elke regel `job` en elke regel `file` uit `consumer:inventory` krijgt één rij 
 
 | Uitkomst | Wanneer | Actie |
 | --- | --- | --- |
-| **Vervangen** | v2 kan dit al. Ook als de stappen een script in `checks` kunnen worden, met de services die `$WF/.github/workflows/ci.yml` start | eigen PR in het project, zie stap 4 |
+| **Vervangen** | v2 kan dit al. Ook als de stappen een script in `checks` kunnen worden: `$WF/.github/workflows/ci.yml` start de database en Redis, andere containers mag het script zelf starten | eigen PR in het project, zie stap 4 |
 | **Kandidaat voor v2** | CI/CD, niet in v2, nodig in 2 of meer repo's | melden, een senior beslist en bouwt; het project houdt zijn job |
 | **Laten staan** | alleen hier nodig, of v2 mist er iets voor | voor een job één regel erboven: `# Own job, not in workflows v2: <reason> (<yyyy-mm>)` |
 | **Kandidaat voor een gedeeld image of pakket** | geen CI/CD maar een dienst die draait (zoals een back-up), in 2 of meer repo's | melden; hoort niet in v2 |
