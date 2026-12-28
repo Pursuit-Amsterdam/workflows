@@ -200,6 +200,7 @@ Deze scripts werken op de repo's die deze workflows gebruiken. Ze draaien met je
 | Script | Wat het doet |
 | --- | --- |
 | `pnpm consumer:audit [-- <repo> …]` | Controleert elke repo tegen de standaardinrichting. Alleen lezen. |
+| `pnpm consumer:inventory [-- <repo> …]` | Toont per repo de eigen jobs en deploybestanden, en of een eigen job een verplichte check is. Staat hetzelfde in twee repo's, dan is het een kandidaat voor v2. Alleen lezen. |
 | `pnpm consumer:setup -- <repo> [--apply]` | Zet environments, rulesets en de tag-ruleset volgens de standaard. Een CODEOWNERS meldt het als `todo`. |
 | `pnpm consumer:migrate -- <repo> [--apply]` | Herschrijft de workflows van v1 naar v2 en opent draft-PR's. Haalt de `*`-regel en het seniorteam uit CODEOWNERS. |
 | `pnpm vault:review [-- <repo> …]` | Toont welke 1Password-velden aandacht nodig hebben. Alleen lezen, nooit een waarde. |

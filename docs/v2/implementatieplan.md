@@ -1191,7 +1191,7 @@ export function ownFiles(paths: string[]): string[];
 
 **Stappen:**
 
-- [ ] Stap 1: tests in `inventory.test.ts`:
+- [x] Stap 1: tests in `inventory.test.ts`:
 
   ```ts
   // ci: run-ci calls ${W}/ci.yml@v2; infra has the steps checkout, "Format", and a run of two lines
@@ -1217,9 +1217,9 @@ export function ownFiles(paths: string[]): string[];
   );
   ```
 
-- [ ] Stap 2: `node --test scripts/lib/inventory.test.ts` → rood, `Cannot find module './inventory.ts'`.
-- [ ] Stap 3: schrijf de drie functies; dezelfde test → groen.
-- [ ] Stap 4: `inventory-consumers.ts`. Argumenten: reponamen, of niets voor alle consumers. Per repo: `loadConsumer`, op `develop` als die er is; de bestanden uit `git/trees/{branch}?recursive=1`; de verplichte checks uit `rules/branches/{branch}`. Acht repo's tegelijk (`limiter(8)`), uitvoer op reponaam:
+- [x] Stap 2: `node --test scripts/lib/inventory.test.ts` → rood, `Cannot find module './inventory.ts'`.
+- [x] Stap 3: schrijf de drie functies; dezelfde test → groen.
+- [x] Stap 4: `inventory-consumers.ts`. Argumenten: reponamen, of niets voor alle consumers. Per repo: `loadConsumer`, op `develop` als die er is; de bestanden uit `git/trees/{branch}?recursive=1`; de verplichte checks uit `rules/branches/{branch}`. Acht repo's tegelijk (`limiter(8)`), uitvoer op reponaam:
 
   ```text
   <repo>  job   ci.yml › infra  on push, pull_request  not required  actions/checkout@v5 | Format | …
@@ -1228,9 +1228,9 @@ export function ownFiles(paths: string[]): string[];
   ```
 
   `required` of `not required` alleen bij een workflow op `pull_request`, anders `-`; `unknown` als de regels niet leesbaar zijn. Een onleesbare repo of een ongeldig YAML-bestand geeft een regel `note`, en stopt de ronde niet.
-- [ ] Stap 5: `"consumer:inventory": "node scripts/inventory-consumers.ts"` in `package.json`; README en `CLAUDE.md` bij.
-- [ ] Stap 6: draai hem over alle consumers. Goed is: 14 eigen jobs in 5 repo's buiten de v1-repo's en `workflows-example` (de nulmeting van 28 december 2026; een verschil verklaar je), `infra/` in 3 repo's, `backup/` in 4, en ongeveer een minuut.
-- [ ] Stap 7: `pnpm check` groen; commit `feat(inventory): list the jobs and deploy files a consumer keeps itself`.
+- [x] Stap 5: `"consumer:inventory": "node scripts/inventory-consumers.ts"` in `package.json`; README en `CLAUDE.md` bij.
+- [x] Stap 6: draai hem over alle consumers. Goed is: 14 eigen jobs in 5 repo's buiten de v1-repo's en `workflows-example` (de nulmeting van 28 december 2026; een verschil verklaar je), `infra/` in 3 repo's, `backup/` in 4, en ongeveer een minuut. Uitkomst: precies dat, in 31 seconden. Daarvoor leest `loadConsumer` de workflowmap nu in één GraphQL-verzoek (`readFolder`) in plaats van één verzoek per bestand; `consumer:setup` (5 repo's) en `consumer:audit` (7 repo's) geven dezelfde uitvoer als ervoor.
+- [x] Stap 7: `pnpm check` groen; commit `feat(inventory): list the jobs and deploy files a consumer keeps itself`.
 
 ### Task 36: `consumer:setup` laat eigen checks staan
 
