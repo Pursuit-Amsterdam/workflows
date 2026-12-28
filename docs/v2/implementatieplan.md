@@ -1327,9 +1327,9 @@ Dezelfde drie opdrachten als in de nulproef, met verse agents die de skill hebbe
 
 Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 
-- [ ] Stap 1: een kop "CI/CD doorlichten" direct na fase 0, met de vier regels uit de spec (alleen lezen; verslag op het ticket, en in de PR-tekst als er een PR is; vervangen in een eigen PR; v1 of geen aanroep → alleen melden). Ontbreekt de plugin, dan meldt de ronde dat en gaat hij door.
-- [ ] Stap 2: een rij "CI/CD" in de resultatentabel, en een regel in de reactie van fase 11.
-- [ ] Stap 3: proef: een verse agent krijgt "doe het kwartaalonderhoud" op een kopie, met het verzoek om na het doorlichten te stoppen. Goed is: de skill draait na fase 0, en er is niets gewijzigd.
+- [x] Stap 1: een kop "CI/CD doorlichten" direct na fase 0, met de vier regels uit de spec (alleen lezen; verslag op het ticket, en in de PR-tekst als er een PR is; vervangen in een eigen PR; v1 of geen aanroep → alleen melden). Ontbreekt de skill, dan meldt de ronde dat en gaat hij door. Ook aangepast: fase 0 stuurde een ronde zonder dependency-updates meteen door naar de back-upcheck en de logs; het doorlichten staat daar nu bij.
+- [x] Stap 2: een rij "CI/CD" in de resultatentabel, en een regel in de reactie van fase 11. In fase 9 komt de tabel ook in de PR-tekst.
+- [x] Stap 3: proef: een verse agent krijgt "doe het kwartaalonderhoud" op een kopie, met het verzoek om vóór fase 1 te stoppen; de prompt noemt CI/CD niet. Goed is: de skill draait na fase 0, en er is niets gewijzigd. **Zonder de wijziging:** in een v2-repo riep de agent de skill uit zichzelf aan, maar de tabel kwam niet op het ticket; in een v1-repo met een ticket zonder dependency-updates riep hij hem niet aan. **Met de wijziging:** beide goed, en zonder gekoppelde skill meldt de ronde dat en gaat hij door. In alle kopieën is niets gewijzigd.
 - [ ] Stap 4 (**handwerk**): de eerste echte ronde. Klopt het verslag, dan is de skill klaar.
 
 ## "v2 is klaar"
