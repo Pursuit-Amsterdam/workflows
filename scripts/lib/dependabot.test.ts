@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     alertFinding,
+    cadenceFindings,
     credentiallessFindings,
     defaultRegistryFinding,
     dependabotBase,
@@ -34,7 +35,7 @@ ${extra}      schedule:
           - github-npm
 `;
 
-test('parseDependabot: updates with their directories, target branch and registries', () => {
+test('parseDependabot: updates with their directories, target branch, registries, interval and group', () => {
     const d = parseDependabot(`version: 2
 ${GITHUB}
 updates:
@@ -42,12 +43,17 @@ updates:
       directories: ['/', '/apps/web']
       target-branch: develop
       registries: '*'
+      schedule:
+          interval: quarterly
+      groups:
+          dependencies:
+              patterns: ['*']
     - package-ecosystem: github-actions
       directory: /
 `);
     assert.deepEqual(d.updates, [
-        { ecosystem: 'npm', directories: ['/', '/apps/web'], targetBranch: 'develop', registries: '*' },
-        { ecosystem: 'github-actions', directories: ['/'], targetBranch: null, registries: [] },
+        { ecosystem: 'npm', directories: ['/', '/apps/web'], targetBranch: 'develop', registries: '*', interval: 'quarterly', groupsAll: true },
+        { ecosystem: 'github-actions', directories: ['/'], targetBranch: null, registries: [], interval: null, groupsAll: false },
     ]);
     assert.deepEqual(d.registries, [{ name: 'github-npm', type: 'npm-registry', url: 'https://npm.pkg.github.com', token: '${{ secrets.CUSTOM_GITHUB_TOKEN }}', hasCredentials: true, replacesBase: false }]);
 });
@@ -250,4 +256,40 @@ test('alertFinding: counts per severity, most severe first', () => {
         '3 open Dependabot alerts (1 critical, 2 high) on the default branch: fix them with a hotfix/* PR, or dismiss them with a reason',
     );
     assert.equal(alertFinding(['high']), '1 open Dependabot alert (1 high) on the default branch: fix it with a hotfix/* PR, or dismiss it with a reason');
+});
+
+// The standard: one pull request per update entry, once a quarter (decided December 29, 2026).
+const CADENCE = (interval: string, groups = '') => parseDependabot(`
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: ${interval}
+${groups}`);
+const ALL = "      groups:\n          dependencies:\n              patterns: ['*']\n";
+
+test('cadenceFindings: quarterly with a group for everything is right', () => {
+    assert.deepEqual(cadenceFindings(CADENCE('quarterly', ALL)), []);
+});
+
+test('cadenceFindings: weekly without a group names both', () => {
+    assert.deepEqual(cadenceFindings(CADENCE('weekly')), [
+        "npm in /: runs weekly, and opens a pull request per package: set interval: quarterly, and a group with patterns: ['*']",
+    ]);
+});
+
+test('cadenceFindings: only what is off', () => {
+    assert.deepEqual(cadenceFindings(CADENCE('monthly', ALL)), ['npm in /: runs monthly: set interval: quarterly']);
+    assert.deepEqual(cadenceFindings(CADENCE('quarterly')), ["npm in /: opens a pull request per package: set a group with patterns: ['*']"]);
+});
+
+test('cadenceFindings: a group for part of the updates leaves the rest one by one', () => {
+    for (const limit of ["patterns: ['react*']", "patterns: ['*']\n              update-types: [minor, patch]", "patterns: ['*']\n              dependency-type: production", "patterns: ['*']\n              exclude-patterns: ['next']"]) {
+        const d = CADENCE('quarterly', `      groups:\n          some:\n              ${limit}\n`);
+        assert.equal(cadenceFindings(d).length, 1, limit);
+    }
+});
+
+test('cadenceFindings: rarer than quarterly is fine', () => {
+    for (const interval of ['semiannually', 'yearly']) assert.deepEqual(cadenceFindings(CADENCE(interval, ALL)), []);
 });
