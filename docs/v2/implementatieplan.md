@@ -1359,7 +1359,7 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - **Majors niet** (`ignore` met `version-update:semver-major`): één kapotte major maakt de hele PR rood. Het kwartaalonderhoud meldt ze. Uitzondering: `github-actions`, waar een major de gewone update is.
 - **De eigen `@pursuit-amsterdam`-pakketten doen gewoon mee.** Eerder nodig: werk ze met de hand bij.
 - **De alerts blijven zoals ze zijn.** Een lek wacht dus niet op het kwartaal.
-- **Oude losse PR's niet met de hand sluiten vóór de pilot:** Dependabot slaat een gesloten versie daarna over (Task 33, stap 2). Na de merge van de groep-PR sluit hij ze zelf als ze niets meer toevoegen.
+- **Oude losse PR's niet met de hand sluiten:** Dependabot slaat een gesloten versie daarna over (Task 33, stap 2). Hij sluit ze zelf zodra de groep-PR er is (stap 6).
 
 **Stappen:**
 
@@ -1368,7 +1368,7 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - [x] Stap 3: `check-pr`, `cd-gate`, `release-draft`, `stack` en `pipeline` in `ci-images`, en `validate` in `cd-swarm` en `cd-vercel` op 2 vCPU. Deze repo krijgt zelf ook de kwartaalgroep.
 - [x] Stap 4: docs, en een PR naar `v2`.
 - [ ] Stap 5 (**handwerk**): A en C in gp-container-tracking-webapp.
-- [ ] Stap 6 (**handwerk**): pilot van D in één repo met 5 open PR's. Opent Dependabot de groep-PR terwijl de limiet bereikt is? Zo niet, sluit dan daar eerst de oude PR's.
+- [x] Stap 6 (**handwerk**, 29 december 2026): pilot van D in template-nextjs-vercel (#40, #41), dat 5 open PR's had. Dependabot startte direct na de merge naar `main` en was na 8 minuten klaar (run 52532366839). Hij opende één groep-PR met 13 updates en zonder majors (#42, CI groen), ook al was de limiet van 5 bereikt. Daarna sloot hij de 5 oude PR's zelf: hun pakketten zitten in de groep. Oude PR's hoef je dus niet met de hand te sluiten.
 - [ ] Stap 7 (**handwerk**): D naar de andere v2-repo's. De v1-repo's krijgen het bij hun migratie.
 - [ ] Stap 8: eind januari 2027 opnieuw meten op het dashboard van Blacksmith.
 
