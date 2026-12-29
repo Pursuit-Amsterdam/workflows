@@ -1369,15 +1369,14 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - [x] Stap 4: docs, en een PR naar `v2`.
 - [x] Stap 5 (**handwerk**, 29 december 2026): A en C in gp-container-tracking-webapp (#244). Na de merge slaat CI op `develop` `web-e2e` en `images` over, en de deploy naar staging is groen (run 52535084074).
 - [x] Stap 6 (**handwerk**, 29 december 2026): pilot van D in template-nextjs-vercel (#40, #41), dat 5 open PR's had. Dependabot startte direct na de merge naar `main` en was na 8 minuten klaar (run 52532366839). Hij opende één groep-PR met 13 updates en zonder majors (#42, CI groen), ook al was de limiet van 5 bereikt. Daarna sloot hij de 5 oude PR's zelf: hun pakketten zitten in de groep.
-- [x] Stap 7 (**handwerk**, 29 december 2026): D naar de andere v2-repo's, alle PR's gemerged. De v1-repo's krijgen het bij hun migratie. De eerste ronde gaf 25 groep-PR's; bij de telling waren er 8 groen, 16 rood en 1 nog bezig. De oorzaken staan in stap 8.
-- [ ] Stap 8: de oorzaken van de rode PR's en mislukte runs.
-    - **`@pursuit-amsterdam/typescript-config` 1.1.0 is kapot** (7 PR's): `next.json` bevat de optie `bundler`, die niet bestaat (TS5023). Alleen die regel weghalen is niet genoeg: 1.1.0 zet ook `nodenext` aan, en dat breekt pursuit-projects-dashboard en nextjs-feature-flags. Met de `next.json` van 1.0.1 slagen de checks uit de CI van qpido-website, unconsultants-website en nextjs-feature-flags (lokaal getest). Een 1.1.1 uitbrengen kan niet zomaar: `cd-packages` zet elke release op `latest`, dus dan komt 1.1.1 boven 2.0.0.
-    - **`@pursuit-amsterdam/eslint-config` 1.2 en 1.3 zetten in een minor nieuwe regels aan.** Daardoor blijft lint rood in blenheim-masters-landingpage, pursuit-projects-dashboard en multifill-planning-tool, ook met een herstelde `typescript-config`. In tellr-website stopt lint op een regel die type-informatie nodig heeft.
-    - **Een Python-image telt als minor** (3.12 → 3.15), dus majors overslaan houdt hem niet tegen: asfalt-slijtage-dashboard en gp-seo-ai.
-    - **gp-seo-ai mist `CUSTOM_GITHUB_TOKEN` als Dependabot-secret** (**handwerk**).
-    - **gp-map-webapp:** de update staat op `/frontend`, maar de lockfile staat in de root. Dependabot werkt hem dus niet bij.
-    - **Time-out na 55 minuten:** developer-onboarding-project en tellr-webapp hadden dat al vóór de uitrol. translations-management-dashboard was eerder in 21 tot 28 minuten klaar. Vier andere runs verloren de verbinding met registry.npmjs.org (`socket hang up`), en twee stopten op peer dependencies (basko-healthcare-website, nextjs-feature-flags).
-    - **Per repo:** gp-groot-inkoop-dashboard (nieuwe regel van ruff, andere opmaak van prettier), variantzorg-frontend (prettier controleert `pnpm-lock.yaml`), basko-healthcare-website (types van lexical), scm-executives-website (`currency-select.tsx`), multifill-planning-tool (`next-themes/dist/types` bestaat niet meer).
+- [x] Stap 7 (**handwerk**, 29 december 2026): D naar de andere v2-repo's, alle PR's gemerged. De v1-repo's krijgen het bij hun migratie. De eerste ronde gaf 25 groep-PR's; bij de telling waren er 8 groen, 16 rood en 1 nog bezig. Wat daarvan bij de setup hoort, staat in stap 8.
+- [ ] Stap 8: wat er aan de Dependabot-setup zelf nog mis is. Dat verklaart 4 van de 16 rode PR's.
+    - [x] **gp-seo-ai** miste `CUSTOM_GITHUB_TOKEN` als Dependabot-secret; gezet op 29 december 2026. Nog niet bewezen met een nieuwe run.
+    - [ ] **gp-map-webapp:** de update staat op `/frontend`, maar de lockfile staat in de root. Dependabot werkt hem dus niet bij.
+    - [ ] **Een Python-image telt als minor** (3.12 → 3.15), dus majors overslaan houdt hem niet tegen: asfalt-slijtage-dashboard en gp-seo-ai.
+    - [ ] **Time-out na 55 minuten:** developer-onboarding-project en tellr-webapp hadden dat al vóór de uitrol, dus daar komt geen groep-PR. translations-management-dashboard was eerder in 21 tot 28 minuten klaar; waarschijnlijk was de drukte van alle runs tegelijk de oorzaak.
+
+    De andere 12 rode PR's vallen buiten deze taak: Dependabot legt daar een bestaand probleem bloot. Ze gaan mee in het kwartaalonderhoud van die repo. In 7 daarvan is `@pursuit-amsterdam/typescript-config` 1.1.0 de oorzaak: `next.json` bevat de optie `bundler`, die niet bestaat (TS5023). Dat krijgt een eigen taak, met een 1.1.1.
 - [ ] Stap 9: na 1 januari 2027 nagaan of Dependabot vanzelf start. De runs tot nu toe kwamen door de wijziging van de config, niet door het schema, en de documentatie van GitHub noemt `quarterly` op één plek alleen voor Enterprise Server.
 - [ ] Stap 10: eind januari 2027 opnieuw meten op het dashboard van Blacksmith.
 
