@@ -1,5 +1,8 @@
 # actionlint does not know self-hosted runner labels; without this every
 # workflow reports "label blacksmith-4vcpu-ubuntu-2404 is unknown".
+# 2 vCPU: jobs that only read or decide, done in seconds. Blacksmith bills per
+# started minute and per vCPU, so they cost half. 4 vCPU: everything else.
 self-hosted-runner:
   labels:
+    - blacksmith-2vcpu-ubuntu-2404
     - blacksmith-4vcpu-ubuntu-2404

@@ -19,7 +19,7 @@ Dependency direction: **workflows → composite actions → third-party actions*
 
 ## Conventions that aren't obvious
 
-- **Runner**: jobs use `blacksmith-4vcpu-ubuntu-2404` (a Blacksmith self-hosted runner), not `ubuntu-latest`. Match the surrounding file.
+- **Runner**: jobs use `blacksmith-4vcpu-ubuntu-2404` (a Blacksmith self-hosted runner), not `ubuntu-latest`. A job that only reads or decides and is done in seconds (`check-pr`, the gate, `validate`, `stack`, a `pipeline` that sums up other jobs) uses `blacksmith-2vcpu-ubuntu-2404`: Blacksmith bills per started minute and per vCPU. A new label also goes in `.github/actionlint.yaml`.
 - **Secrets flow through 1Password**, not raw GH secrets. `setup-onepassword` pulls a vault item, masks the secret fields (`::add-mask::`, escaped, a multiline value line by line), writes every field to `$GITHUB_ENV` (multiline-safe via heredoc), and can additionally emit a NUL-delimited Vercel `--env` args file. Secret = every 1Password type except the plain ones (`STRING URL EMAIL PHONE DATE MONTH_YEAR MENU`); plain fields stay unmasked on purpose, because a masked short value (`WORKER_REPLICAS=3`) is redacted from every log line. Keep secret types masked when editing, and change that type list in both places: the action and `state()` in `scripts/lib/vaults.ts`.
 - **`check-pr.sh` is a local mirror of the inline script in `check-pr.yml`.** Edit both together — `check-pr.sh` reads `HEAD`/`BASE`/`HAS_DEVELOP` from env, with defaults on its first three lines, so you can run it locally: `HEAD=feature/x BASE=v2 HAS_DEVELOP=false pnpm pr:check`. `tests/check-pr.test.ts` runs one table of head → base cases through both, so they cannot drift; add a case for every rule you touch.
 
