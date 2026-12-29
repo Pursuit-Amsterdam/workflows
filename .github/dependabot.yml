@@ -1,6 +1,9 @@
 # Keeps the pinned external actions current. target-branch: v2, because main
 # is end of life and Dependabot only looks at the default branch otherwise.
 # The second directory covers the composite actions' action.yml files.
+# Once a quarter, one pull request: the standard for every repo
+# (docs/v2/naslag/standaardinrichting.md). Majors are in it: for an action a
+# major is the normal update.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -9,8 +12,7 @@ updates:
       - "/.github/actions/*"
     target-branch: v2
     schedule:
-      interval: weekly
-      day: monday
+      interval: quarterly
     commit-message:
       prefix: "chore(deps)"
     groups:
