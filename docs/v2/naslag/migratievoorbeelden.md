@@ -173,7 +173,7 @@ jobs:
 # verplichte checks: run-ci / pipeline en run-ci-images / pipeline
 ```
 
-Turbo is bij meer dan één workspace verplicht ([besloten](../beslissingen.md#decided)): één commando lokaal en in CI, caching, en alleen draaien wat veranderd is.
+Eén job en één commando per check, lokaal en in CI, is de regel. Turbo is een keuze ([besloten](../beslissingen.md#decided)): het geeft caching, en draait bij een PR alleen wat veranderd is. Zonder turbo vervalt `turbo.json` en start het rootscript elke app zelf, bijvoorbeeld `"lint": "pnpm -r run lint"`.
 
 De verplichte checks veranderen mee. gp-map vereist nu `run-ci / pipeline`; met één bestand blijft dat de naam, en de branchprotectie blijft gelijk. tellr-webapp vereist `frontend-ci / pipeline` en `backend-ci / pipeline`; die verdwijnen. De migratie-PR van tellr vervangt ze door `run-ci / pipeline`. Wanneer je dat doet: [job-id's en verplichte checks](uitrol-in-detail.md#job-ids).
 

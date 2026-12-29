@@ -37,7 +37,7 @@ Niemand kan een check overslaan. Ook een senior niet.
 
 Elk project heeft één repo. De naam van de repo is de naam van het Asana-project, in kleine letters, met streepjes. Voorbeeld: "Food Cabinet Website" wordt `foodcabinet-website`.
 
-Zet frontend en backend in één repo. Meerdere pakketten in één repo zijn een monorepo met `turbo.json`. Gebruik alleen aparte repo's als het niet anders kan. Aparte repo's kunnen in productie verschillende versies hebben.
+Zet frontend en backend in één repo. Meerdere pakketten in één repo zijn een monorepo. Elke check heeft ook daar één script, in de `package.json` in de root. Dat script controleert de hele repo. Turbo is daarbij handig, maar niet verplicht. Gebruik alleen aparte repo's als het niet anders kan. Aparte repo's kunnen in productie verschillende versies hebben.
 
 Elke repo heeft:
 

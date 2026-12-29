@@ -85,11 +85,12 @@ Alles wat bij een deploy hoort, gebeurt in dezelfde run en op dezelfde commit.
 De workflow bepaalt wanneer en welke checks draaien. Wat een check doet, staat in de repo. Lokaal en in CI draai je zo hetzelfde commando. De huidige invulling is `package.json`-scripts met pnpm; een andere taakrunner, bijvoorbeeld voor infra, past in hetzelfde principe.
 
 - Elke repo heeft een `package.json`, ook een Python-project: `"lint": "uv run ruff check ."`. De scripts zijn de namen waarmee CI de checks aanroept ([besloten](beslissingen.md#decided)).
-- Meer dan één workspace betekent turbo: één job voor frontend én backend, en bij een PR alleen de pakketten die veranderd zijn ([besloten](beslissingen.md#decided)).
+- Elke check heeft één entry point: het script in de root-`package.json`. Dat geldt ook voor een monorepo met meer apps en pakketten. Eén `lint` controleert de hele repo, in één CI-job ([besloten](beslissingen.md#decided)).
+- Hoe dat script de apps en pakketten bereikt, kiest de developer. Met turbo draaien bij een PR alleen de pakketten die veranderd zijn. Zonder turbo start het rootscript ze zelf, bijvoorbeeld met `pnpm -r run lint`, en draait elke run alles.
 - Ook in CD: codegen en de typecheck zijn scripts, en de Node-versie komt uit `.nvmrc`.
 - Runtimes en versies komen uit de repo: een `pyproject.toml` betekent uv, `.nvmrc` en `.python-version` geven de versie. De Playwright-browsers volgen de Playwright-versie in `package.json`.
 
-Voorbeeld: frontend en backend in één repo
+Voorbeeld: frontend en backend in één repo, met turbo
 
 ```
 # turbo.json
