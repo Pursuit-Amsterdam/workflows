@@ -1350,7 +1350,7 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 | --- | --- | --- |
 | A | gp-container-tracking-webapp: `web-e2e` en `images` niet na een merge naar `develop`, wel op een PR en op `main` | doen. Botsen twee groene PR's, dan blijkt dat pas op staging. Productie blijft beschermd: een release wacht op groene CI op `main` |
 | B | Kleine jobs van 4 naar 2 vCPU, in de gedeelde workflows | doen, geen check vervalt |
-| C | gp-container-tracking-webapp: `web-e2e` van 8 naar 4 vCPU | doen. Een PR wacht 2 à 3 minuten langer |
+| C | gp-container-tracking-webapp: `web-e2e` van 8 naar 4 vCPU | gedaan, maar het valt tegen: `web-e2e` duurt 12 minuten in plaats van 7 en is maar ± 17% goedkoper. Advies: terug naar 8 vCPU |
 | D | Dependabot één keer per kwartaal, met één PR per update | doen, om de stapel PR's; het scheelt weinig geld |
 
 **Keuzes bij D:**
@@ -1359,7 +1359,7 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - **Majors niet** (`ignore` met `version-update:semver-major`): één kapotte major maakt de hele PR rood. Het kwartaalonderhoud meldt ze. Uitzondering: `github-actions`, waar een major de gewone update is.
 - **De eigen `@pursuit-amsterdam`-pakketten doen gewoon mee.** Eerder nodig: werk ze met de hand bij.
 - **De alerts blijven zoals ze zijn.** Een lek wacht dus niet op het kwartaal.
-- **Oude losse PR's niet met de hand sluiten vóór de pilot:** Dependabot slaat een gesloten versie daarna over (Task 33, stap 2). Na de merge van de groep-PR sluit hij ze zelf als ze niets meer toevoegen.
+- **Oude losse PR's niet met de hand sluiten:** Dependabot slaat een gesloten versie daarna over (Task 33, stap 2). Vaak sluit hij ze zelf zodra de groep-PR er is (stap 6), maar niet altijd: na de uitrol stonden er nog 22 open, onder meer waar de run in de time-out liep.
 
 **Stappen:**
 
@@ -1367,10 +1367,18 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - [x] Stap 2: bewijs dat `blacksmith-2vcpu-ubuntu-2404` start en `jq`, `docker compose`, `gh` en `github-script` heeft (run 52530913554, 9 seconden). De aanroepen wijzen naar `@v2`, dus een PR in deze repo test dat niet vanzelf.
 - [x] Stap 3: `check-pr`, `cd-gate`, `release-draft`, `stack` en `pipeline` in `ci-images`, en `validate` in `cd-swarm` en `cd-vercel` op 2 vCPU. Deze repo krijgt zelf ook de kwartaalgroep.
 - [x] Stap 4: docs, en een PR naar `v2`.
-- [ ] Stap 5 (**handwerk**): A en C in gp-container-tracking-webapp.
-- [ ] Stap 6 (**handwerk**): pilot van D in één repo met 5 open PR's. Opent Dependabot de groep-PR terwijl de limiet bereikt is? Zo niet, sluit dan daar eerst de oude PR's.
-- [ ] Stap 7 (**handwerk**): D naar de andere v2-repo's. De v1-repo's krijgen het bij hun migratie.
-- [ ] Stap 8: eind januari 2027 opnieuw meten op het dashboard van Blacksmith.
+- [x] Stap 5 (**handwerk**, 29 december 2026): A en C in gp-container-tracking-webapp (#244). Na de merge slaat CI op `develop` `web-e2e` en `images` over, en de deploy naar staging is groen (run 52535084074).
+- [x] Stap 6 (**handwerk**, 29 december 2026): pilot van D in template-nextjs-vercel (#40, #41), dat 5 open PR's had. Dependabot startte direct na de merge naar `main` en was na 8 minuten klaar (run 52532366839). Hij opende één groep-PR met 13 updates en zonder majors (#42, CI groen), ook al was de limiet van 5 bereikt. Daarna sloot hij de 5 oude PR's zelf: hun pakketten zitten in de groep.
+- [x] Stap 7 (**handwerk**, 29 december 2026): D naar de andere v2-repo's, alle PR's gemerged. De v1-repo's krijgen het bij hun migratie. De eerste ronde gaf 25 groep-PR's; bij de telling waren er 8 groen, 16 rood en 1 nog bezig. Wat daarvan bij de setup hoort, staat in stap 8.
+- [ ] Stap 8: wat er aan de Dependabot-setup zelf nog mis is. Dat verklaart 4 van de 16 rode PR's.
+    - [x] **gp-seo-ai** miste `CUSTOM_GITHUB_TOKEN` als Dependabot-secret; gezet op 29 december 2026. Nog niet bewezen met een nieuwe run.
+    - [ ] **gp-map-webapp:** de update staat op `/frontend`, maar de lockfile staat in de root. Dependabot werkt hem dus niet bij.
+    - [ ] **Een Python-image telt als minor** (3.12 → 3.15), dus majors overslaan houdt hem niet tegen: asfalt-slijtage-dashboard en gp-seo-ai.
+    - [ ] **Time-out na 55 minuten:** developer-onboarding-project en tellr-webapp hadden dat al vóór de uitrol, dus daar komt geen groep-PR. translations-management-dashboard was eerder in 21 tot 28 minuten klaar; waarschijnlijk was de drukte van alle runs tegelijk de oorzaak.
+
+    De andere 12 rode PR's vallen buiten deze taak: Dependabot legt daar een bestaand probleem bloot. Ze gaan mee in het kwartaalonderhoud van die repo. In 7 daarvan is `@pursuit-amsterdam/typescript-config` 1.1.0 de oorzaak: `next.json` bevat de optie `bundler`, die niet bestaat (TS5023). Dat krijgt een eigen taak, met een 1.1.1.
+- [ ] Stap 9: na 1 januari 2027 nagaan of Dependabot vanzelf start. De runs tot nu toe kwamen door de wijziging van de config, niet door het schema, en de documentatie van GitHub noemt `quarterly` op één plek alleen voor Enterprise Server.
+- [ ] Stap 10: eind januari 2027 opnieuw meten op het dashboard van Blacksmith.
 
 ## "v2 is klaar"
 
