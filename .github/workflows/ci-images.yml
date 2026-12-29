@@ -61,7 +61,7 @@ permissions:
 
 jobs:
   stack:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     environment: "integration"
     outputs:
       images-count: ${{ steps.count.outputs.n }}
@@ -206,7 +206,7 @@ jobs:
   pipeline:
     needs: [stack, images]
     if: ${{ always() }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     steps:
       - name: Result
         env:

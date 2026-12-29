@@ -15,7 +15,7 @@
 // Secret names are visible, values and org-level secrets are not: a deploy
 // secret that is missing on an environment may still exist at org level.
 import { CHECK_CALL, CI_CALL, loadConsumer, readCodeowners, usesOnePassword } from './lib/consumer.ts';
-import { alertFinding, credentiallessFindings, defaultRegistryFinding, hasDefaultRegistry, npmrcEnvAuthFinding, npmrcPaths, parseDependabot, probingUpdates, registryPathFindings, targetBranchFindings, usesPrivatePackages, type Dependabot } from './lib/dependabot.ts';
+import { alertFinding, cadenceFindings, credentiallessFindings, defaultRegistryFinding, hasDefaultRegistry, npmrcEnvAuthFinding, npmrcPaths, parseDependabot, probingUpdates, registryPathFindings, targetBranchFindings, usesPrivatePackages, type Dependabot } from './lib/dependabot.ts';
 import { ORG, exists, get, list, orgRepos, readFile } from './lib/github.ts';
 import { codeownersFinding, reviewFindings, tagFindings } from './lib/protection.ts';
 import { dependabotNeedsToken, needsRepoToken, tokenEnvironments } from './lib/token.ts';
@@ -397,6 +397,7 @@ for (const repo of repos) {
             }
         }
         for (const f of targetBranchFindings(dependabot, c.defaultBranch, c.hasDevelop)) say(repo, 'dependabot', f);
+        for (const f of cadenceFindings(dependabot)) say(repo, 'dependabot', f);
         // Dependabot reads .npmrc on the branch it targets, in the update's directory or the nearest parent.
         for (const probe of probingUpdates(dependabot)) {
             const branch = probe.update.targetBranch ?? c.defaultBranch;
