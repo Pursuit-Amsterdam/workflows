@@ -54,7 +54,7 @@
 ## Vaste regels voor elke taak
 
 - Werk op `v2`: een branch `feature/<taak>` vanaf `v2`, PR naar `v2`. Nooit naar `main`.
-- Runner: `blacksmith-4vcpu-ubuntu-2404`. Interne refs: `Pursuit-Amsterdam/workflows/.github/...@v2`, nooit `./` en nooit `@main`.
+- Runner: `blacksmith-4vcpu-ubuntu-2404`; een job die alleen leest of beslist en binnen seconden klaar is `blacksmith-2vcpu-ubuntu-2404` (Task 41). Interne refs: `Pursuit-Amsterdam/workflows/.github/...@v2`, nooit `./` en nooit `@main`.
 - Externe actions op een vaste commit met de versie als commentaar (`@3d3c42e… # v7.0.1`).
 - Inputnamen kebab-case. YAML en commentaar in het Engels; docs in het Nederlands.
 - `actionlint` en `shellcheck` schoon, op de bekende runnerlabel-waarschuwing na.
@@ -1333,6 +1333,44 @@ Buiten deze repo: `~/.claude/skills/kwartaalonderhoud/SKILL.md`.
 - [x] Stap 2: een rij "CI/CD" in de resultatentabel, en een regel in de reactie van fase 11. In fase 9 komt de tabel ook in de PR-tekst.
 - [x] Stap 3: proef: een verse agent krijgt "doe het kwartaalonderhoud" op een kopie, met het verzoek om vóór fase 1 te stoppen; de prompt noemt CI/CD niet. Goed is: de skill draait na fase 0, en er is niets gewijzigd. **Zonder de wijziging:** in een v2-repo riep de agent de skill uit zichzelf aan, maar de tabel kwam niet op het ticket; in een v1-repo met een ticket zonder dependency-updates riep hij hem niet aan. **Met de wijziging:** beide goed, en zonder gekoppelde skill meldt de ronde dat en gaat hij door. In alle kopieën is niets gewijzigd.
 - [ ] Stap 4 (**handwerk**): de eerste echte ronde. Klopt het verslag, dan is de skill klaar.
+
+### Task 41: minder runnerkosten
+
+**Akkoord (Bas, 29 december 2026).** Het verbruik op Blacksmith is sinds oktober sterk gestegen. Het vermoeden was Dependabot, maar dat is 2% van december.
+
+**Gemeten** (december 2026, steekproef van een derde van de runs; het totaal en het aandeel per repo kloppen op een paar procent met het dashboard van Blacksmith):
+
+- 81% komt uit één repo, gp-container-tracking-webapp. Daar draait `web-e2e` op 8 vCPU, op elke PR en nog een keer na elke merge.
+- Een derde van alle kosten is afronding: Blacksmith rekent per begonnen minuut en per vCPU. `check-pr`, de gate, `stack`, `validate` en `pipeline` zijn na 4 tot 14 seconden klaar en kosten een hele minuut op 4 vCPU.
+- Dependabot opende sinds de uitrol van Task 33 150 PR's; 4 zijn gemerged en 118 staan open, waarvan 26 rood. 19 repo's zitten op of boven de limiet van 5.
+
+**Overwogen:**
+
+| | Wat | Besluit |
+| --- | --- | --- |
+| A | gp-container-tracking-webapp: `web-e2e` en `images` niet na een merge naar `develop`, wel op een PR en op `main` | doen. Botsen twee groene PR's, dan blijkt dat pas op staging. Productie blijft beschermd: een release wacht op groene CI op `main` |
+| B | Kleine jobs van 4 naar 2 vCPU, in de gedeelde workflows | doen, geen check vervalt |
+| C | gp-container-tracking-webapp: `web-e2e` van 8 naar 4 vCPU | doen. Een PR wacht 2 à 3 minuten langer |
+| D | Dependabot één keer per kwartaal, met één PR per update | doen, om de stapel PR's; het scheelt weinig geld |
+
+**Keuzes bij D:**
+
+- **Eén groep met alles** (`patterns: ["*"]`), zodat elke update-regel één PR geeft.
+- **Majors niet** (`ignore` met `version-update:semver-major`): één kapotte major maakt de hele PR rood. Het kwartaalonderhoud meldt ze. Uitzondering: `github-actions`, waar een major de gewone update is.
+- **De eigen `@pursuit-amsterdam`-pakketten doen gewoon mee.** Eerder nodig: werk ze met de hand bij.
+- **De alerts blijven zoals ze zijn.** Een lek wacht dus niet op het kwartaal.
+- **Oude losse PR's niet met de hand sluiten vóór de pilot:** Dependabot slaat een gesloten versie daarna over (Task 33, stap 2). Na de merge van de groep-PR sluit hij ze zelf als ze niets meer toevoegen.
+
+**Stappen:**
+
+- [x] Stap 1: `cadenceFindings` in `scripts/lib/dependabot.ts` (test eerst rood): de audit meldt een update die vaker dan per kwartaal draait of geen groep voor alles heeft.
+- [x] Stap 2: bewijs dat `blacksmith-2vcpu-ubuntu-2404` start en `jq`, `docker compose`, `gh` en `github-script` heeft (run 52530913554, 9 seconden). De aanroepen wijzen naar `@v2`, dus een PR in deze repo test dat niet vanzelf.
+- [x] Stap 3: `check-pr`, `cd-gate`, `release-draft`, `stack` en `pipeline` in `ci-images`, en `validate` in `cd-swarm` en `cd-vercel` op 2 vCPU. Deze repo krijgt zelf ook de kwartaalgroep.
+- [x] Stap 4: docs, en een PR naar `v2`.
+- [ ] Stap 5 (**handwerk**): A en C in gp-container-tracking-webapp.
+- [ ] Stap 6 (**handwerk**): pilot van D in één repo met 5 open PR's. Opent Dependabot de groep-PR terwijl de limiet bereikt is? Zo niet, sluit dan daar eerst de oude PR's.
+- [ ] Stap 7 (**handwerk**): D naar de andere v2-repo's. De v1-repo's krijgen het bij hun migratie.
+- [ ] Stap 8: eind januari 2027 opnieuw meten op het dashboard van Blacksmith.
 
 ## "v2 is klaar"
 
