@@ -15,6 +15,9 @@
 //   a 403 where the package does not grant the repo access (big-chef-webapp).
 // - An .npmrc auth line that reads an environment variable (_authToken=${NPM_TOKEN})
 //   sends an empty token, since Dependabot has no such variable (pursuit-projects-dashboard).
+// - Weekly runs without a group open a pull request per package, each with its own CI run.
+//   Nobody merged them: they sat at the limit of five. The standard is one pull request
+//   per update entry, once a quarter, for the quarterly maintenance to pick up.
 import { parse } from 'yaml';
 
 export interface Update {
@@ -24,6 +27,10 @@ export interface Update {
     targetBranch: string | null;
     /** The registries the update may use, by name, or '*' for all. */
     registries: string[] | '*';
+    /** schedule.interval; null when it is missing. */
+    interval: string | null;
+    /** Whether one group takes every update, so the entry opens one pull request. */
+    groupsAll: boolean;
 }
 
 export interface Registry {
@@ -45,6 +52,11 @@ const DEFAULT_REGISTRY = 'https://registry.npmjs.org/';
 const CENTRAL = /registry\.npmjs\.org|registry\.yarnpkg\.com/;
 const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
+type Group = Record<string, unknown> | null;
+const LIMITS = ['exclude-patterns', 'dependency-type', 'update-types'];
+/** A group that takes everything: patterns ['*'], and nothing that narrows it. */
+const takesAll = (g: Group): boolean => Array.isArray(g?.patterns) && g.patterns.includes('*') && !LIMITS.some(k => k in g);
+
 /** dependabot.yml, as far as these checks need it. Throws on invalid YAML. */
 export function parseDependabot(text: string): Dependabot {
     const doc = (parse(text) ?? {}) as { updates?: Record<string, unknown>[]; registries?: Record<string, Record<string, unknown>> };
@@ -53,6 +65,8 @@ export function parseDependabot(text: string): Dependabot {
         directories: Array.isArray(u.directories) ? u.directories.map(String) : [str(u.directory) ?? '/'],
         targetBranch: str(u['target-branch']),
         registries: u.registries === '*' ? ('*' as const) : Array.isArray(u.registries) ? u.registries.map(String) : [],
+        interval: str((u.schedule as Record<string, unknown> | undefined)?.interval),
+        groupsAll: Object.values((u.groups ?? {}) as Record<string, Group>).some(takesAll),
     }));
     const registries = Object.entries(doc.registries ?? {}).map(([name, r]) => ({
         name,
@@ -78,6 +92,19 @@ export function targetBranchFindings(d: Dependabot, defaultBranch: string, hasDe
     return d.updates
         .filter(u => (u.targetBranch ?? defaultBranch) !== want)
         .map(u => `${label(u)}: PRs go to ${u.targetBranch ?? defaultBranch}, check-pr lets dependabot/* into ${want} only: ${want === defaultBranch ? 'remove target-branch' : `set target-branch: ${want}`}`);
+}
+
+const RARE_ENOUGH = ['quarterly', 'semiannually', 'yearly'];
+
+/** Each update that runs more often than once a quarter, or opens a pull request per package. */
+export function cadenceFindings(d: Dependabot): string[] {
+    return d.updates.flatMap(u => {
+        const often = !RARE_ENOUGH.includes(u.interval ?? '');
+        if (!often && u.groupsAll) return [];
+        const is = [...(often ? [u.interval ? `runs ${u.interval}` : 'has no interval'] : []), ...(u.groupsAll ? [] : ['opens a pull request per package'])];
+        const set = [...(often ? ['interval: quarterly'] : []), ...(u.groupsAll ? [] : ["a group with patterns: ['*']"])];
+        return [`${label(u)}: ${is.join(', and ')}: set ${set.join(', and ')}`];
+    });
 }
 
 /** Each npm-registry without credentials: Dependabot rejects the whole file, so it never runs. */

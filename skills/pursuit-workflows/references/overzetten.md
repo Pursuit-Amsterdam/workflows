@@ -51,7 +51,7 @@ De v1-aanroep is de bron. Lees eerst `SKILL.md`, en daarna het voorbeeld dat pas
 | Onderwerp | Wat mee moet |
 | --- | --- |
 | `check-pr` | eigen bestand, job `run-check-pr`, `types: [opened, synchronize, reopened, edited]`, zonder `branches:`, `head-ref` en `base-ref` |
-| Dependabot | `target-branch: develop` als die er is. Registry `https://npm.pkg.github.com` **zonder pad**, met `token: ${{ secrets.CUSTOM_GITHUB_TOKEN }}`; die ook als Dependabot-secret. Een npm-registry zonder token maakt het hele bestand ongeldig. |
+| Dependabot | Per kwartaal, met één groep voor alles en zonder majors (`$WF/docs/v2/naslag/standaardinrichting.md`, rij "Dependabot"). `target-branch: develop` als die er is. Registry `https://npm.pkg.github.com` **zonder pad**, met `token: ${{ secrets.CUSTOM_GITHUB_TOKEN }}`; die ook als Dependabot-secret. Een npm-registry zonder token maakt het hele bestand ongeldig. |
 | `.npmrc` | `registry=https://registry.npmjs.org/` erbij, anders vraagt Dependabot elk pakket eerst aan GitHub Packages. Een regel `_authToken=${…}` eruit: CI zet zijn eigen token, lokaal staat het in `~/.npmrc`. |
 | CODEOWNERS | de `*`-regel en het seniorteam eruit; blijft er niets over, dan het bestand weg. Padregels voor anderen blijven staan: meld wie GitHub dan om een review vraagt. |
 | `storybook-cd` | `cd-pages`, met `pages: write` en `id-token: write`; `node-version` vervalt |

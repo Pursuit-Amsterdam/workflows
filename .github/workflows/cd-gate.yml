@@ -79,7 +79,7 @@ permissions:
 
 jobs:
   gate:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     # Room for the wait for CI on a release or a manual start (ci-wait-minutes,
     # at most 50). Expressions have no arithmetic, so a fixed ceiling.
     timeout-minutes: 60

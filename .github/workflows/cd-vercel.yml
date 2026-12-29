@@ -139,7 +139,7 @@ jobs:
   # does not exist creates it, without branch rules or secrets. So an unknown
   # environment is refused before any job names it.
   validate:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     timeout-minutes: 5
     steps:
       # An unknown build-mode would skip both deploy steps in deploy-vercel and
